@@ -1,0 +1,36 @@
+# Prend les fichiers du site, comme n'importe qui, les installe sur un Windows et un Mac neufs, et ouvre l'app. À lancer à la main.
+name: Fichiers du site
+on: [workflow_dispatch]
+permissions: {}
+jobs:
+  windows:
+    name: Windows
+    runs-on: windows-latest
+    timeout-minutes: 15
+    defaults: { run: { shell: pwsh } }
+    steps:
+      - name: Télécharger
+        run: curl.exe -fsSL --retry 3 -o aqui.exe https://studio.aquidev.com/telecharger/windows; (Get-Item aqui.exe).Length
+      - name: Installer
+        run: |
+          $p = Start-Process ./aqui.exe "/S" -PassThru -Wait; if ($p.ExitCode) { exit $p.ExitCode }
+          $a = Get-ChildItem "$env:LOCALAPPDATA\Programs" -Recurse -Filter "Aqui Studio.exe" | Select-Object -First 1; if (!$a) { Write-Error "L'app n'est pas installée."; exit 1 }
+          "APP=$($a.FullName)" >> $env:GITHUB_ENV; $a.FullName
+      - name: Ouvrir et vérifier
+        run: |
+          $p = Start-Process $env:APP "--verifier=$pwd\verif.json" -PassThru -Wait; Get-Content verif.json; exit $p.ExitCode
+      - name: Désinstaller
+        run: |
+          $d = Split-Path $env:APP; Start-Process "$d\Uninstall Aqui Studio.exe" "/S" -Wait; for ($i = 0; $i -lt 30 -and (Test-Path $env:APP); $i++) { Start-Sleep 1 }
+          if (Test-Path $env:APP) { Write-Error "Il reste des fichiers."; exit 1 } else { "Rien ne reste." }
+  mac:
+    name: Mac
+    runs-on: macos-latest
+    timeout-minutes: 15
+    steps:
+      - name: Télécharger
+        run: curl -fsSL --retry 3 -o aqui.dmg https://studio.aquidev.com/telecharger/mac; ls -l aqui.dmg
+      - name: Installer
+        run: hdiutil attach -nobrowse -quiet -mountpoint "$PWD/disque" aqui.dmg; cp -R "disque/Aqui Studio.app" . ; hdiutil detach -quiet disque; codesign --verify --deep --strict "Aqui Studio.app"
+      - name: Ouvrir et vérifier
+        run: '"Aqui Studio.app/Contents/MacOS/Aqui Studio" --verifier'
