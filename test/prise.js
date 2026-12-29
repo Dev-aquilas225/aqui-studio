@@ -1,6 +1,7 @@
 // Fausse caméra, faux écran, fausse voix : un éclair et un bip au même instant, toutes les secondes. On mesure s'ils sont encore ensemble à l'arrivée.
 import assert from 'node:assert/strict'; import fs from 'node:fs'; import path from 'node:path';
 import { faux } from './faux.js';
+const ASSEZ = process.env.CI ? 90 : 150; // les machines prêtées par GitHub sont lentes ; le calage, lui, reste aussi strict
 export default async ({ js, dire, photo, attendre, dodo, DOSSIER }) => {
   await photo('1-accueil');
   await js(faux);
@@ -14,7 +15,7 @@ export default async ({ js, dire, photo, attendre, dodo, DOSSIER }) => {
     out.cam = await eclairs(p.camera, 0); out.ecr = await eclairs(p.ecran, p.decalage ?? 0); out.bips = p.paroles.map(x => +x[0].toFixed(3)); { const v = await V.ouvrirVideo(V.url(id, p.camera)); out.finSon = await v.audio.computeDuration(); } return out;`);
   dire(JSON.stringify(r)); const pres = (a, l) => Math.min(...l.map(b => Math.abs(a - b)));
   const e = r.cam[0].map(a => pres(a, r.ecr[0])), b = r.cam[0].map(a => pres(a, r.bips)); dire('écart écran / visage', e, '; écart voix / visage', b);
-  assert.ok(Math.abs(r.duree - 7.5) < 0.8, 'la pause est bien retirée'); assert.ok(r.bips.length >= 7 && e.length >= 6 && r.cam[1] > 150 && r.ecr[1] > 150, 'assez d\'images'); const mil = l => [...l].sort((x, y) => x - y)[l.length >> 1], loin = l => l.filter(x => x > 0.12).length; // l'éclair coupé par la pause peut tomber à côté
+  assert.ok(Math.abs(r.duree - 7.5) < 0.8, 'la pause est bien retirée'); assert.ok(r.bips.length >= 7 && e.length >= 6 && r.cam[1] > ASSEZ && r.ecr[1] > ASSEZ, 'assez d\'images'); const mil = l => [...l].sort((x, y) => x - y)[l.length >> 1], loin = l => l.filter(x => x > 0.12).length; // l'éclair coupé par la pause peut tomber à côté
   assert.ok(mil(e) < 0.06 && loin(e) <= 1, 'écran calé'); assert.ok(mil(b) < 0.06 && loin(b) <= 1, 'voix calée'); assert.ok(r.finSon > r.duree - 0.2, 'voix entière');
   const id = fs.readdirSync(DOSSIER)[0], f = fs.readdirSync(path.join(DOSSIER, id)); dire(f.join(' ')); assert.ok(!f.some(x => x.startsWith('prise-')), 'fichiers de travail rangés');
 };

@@ -8,6 +8,7 @@ const SYSTEME = 'Tu es monteur vidéo. Tu réponds en JSON valide, sans texte au
 const WIN = process.platform === 'win32';
 
 let bin0;
+const avec = (bin, args) => bin.endsWith('.mjs') ? ['node', [bin, ...args]] : [bin, args]; // le faux Claude des essais : Windows ne sait pas ouvrir un .mjs tout seul
 export async function trouverClaude() { if (globalThis.depart?.ESSAI && process.env.AQUI_CLAUDE) return process.env.AQUI_CLAUDE; return bin0 && fs.existsSync(bin0) ? bin0 : bin0 = await chercher(); }
 async function chercher() {
   const h = os.homedir(), l = WIN
@@ -21,7 +22,7 @@ async function chercher() {
 /// Installé ? connecté ? On le demande à Claude Code. L'app ne voit ni mot de passe ni clé, et ne garde pas l'adresse e-mail.
 export async function statut() {
   const bin = await trouverClaude(); if (!bin) return { installe: false, connecte: false };
-  return new Promise(r => execFile(bin, ['auth', 'status'], { timeout: 20000, windowsHide: true }, (e, s) => { let d = {}; try { d = JSON.parse(s); } catch {} r({ installe: true, connecte: d.loggedIn ?? !e, methode: d.authMethod, abonnement: d.subscriptionType }); }));
+  return new Promise(r => execFile(...avec(bin, ['auth', 'status']), { timeout: 20000, windowsHide: true }, (e, s) => { let d = {}; try { d = JSON.parse(s); } catch {} r({ installe: true, connecte: d.loggedIn ?? !e, methode: d.authMethod, abonnement: d.subscriptionType }); })).catch(() => ({ installe: true, connecte: false })); // un fichier abîmé ou bloqué ne fige pas la page
 }
 const enClair = t => /not logged in|\/login|authenticat|invalid api key|oauth/i.test(t) ? "Claude Code n'est pas connecté. Va dans « Mon IA »." : /limit|quota/i.test(t) ? 'Ton Claude a atteint sa limite pour le moment. Réessaie plus tard.' : /credit balance/i.test(t) ? "Ton compte Anthropic n'a plus de crédit." : t;
 
@@ -36,8 +37,8 @@ async function unAppel(texte, images, vide, suivre, arret) {
   const cwd = fs.mkdtempSync(path.join(vide, 'aqui-ia-')); // dossier vide : Claude ne voit aucun autre fichier
   try {
     return await new Promise((ok, non) => {
-      const p = spawn(bin, ['-p', '--model', MODELE, '--effort', 'medium', '--tools', '', '--strict-mcp-config', '--setting-sources', '', '--disable-slash-commands', '--no-session-persistence',
-        '--system-prompt', SYSTEME, '--input-format', 'stream-json', '--output-format', 'stream-json', '--verbose', ...suivre ? ['--include-partial-messages'] : []], { cwd, windowsHide: true });
+      const p = spawn(...avec(bin, ['-p', '--model', MODELE, '--effort', 'medium', '--tools', '', '--strict-mcp-config', '--setting-sources', '', '--disable-slash-commands', '--no-session-persistence',
+        '--system-prompt', SYSTEME, '--input-format', 'stream-json', '--output-format', 'stream-json', '--verbose', ...suivre ? ['--include-partial-messages'] : []]), { cwd, windowsHide: true });
       let reste = '', ecrit = '', r, err = ''; const ligne = l => { if (l[0] !== '{') return; let d; try { d = JSON.parse(l); } catch { return; } if (d.type === 'result') r = d; const e = d.type === 'stream_event' ? d.event : null; if (e?.type === 'message_start') ecrit = ''; else if (e?.delta?.type === 'text_delta') suivre?.(ecrit += e.delta.text); };
       const t = setTimeout(() => { p.kill(); non(new Error("L'IA n'a pas répondu en 5 minutes.")); }, 300000); if (arret?.aborted) p.kill(); arret?.addEventListener('abort', () => p.kill());
       p.stdout.setEncoding('utf8').on('data', d => { const l = (reste + d).split('\n'); reste = l.pop(); l.forEach(ligne); }); p.stderr.on('data', d => err += d);
