@@ -1,0 +1,29 @@
+appId: com.aquidev.aquistudio.libre
+productName: Aqui Studio
+copyright: Aquilas Dev
+directories: { output: dist, buildResources: build }
+files: [src/**, package.json, LICENSE, LICENCES.md, licences/**, '!**/*.map', '!**/*.d.{ts,mts,cts}', '!node_modules/@anthropic-ai/sdk/src/**']
+asar: true
+electronFuses: # l'app installée n'exécute que son propre code
+  runAsNode: false
+  enableNodeOptionsEnvironmentVariable: false
+  enableNodeCliInspectArguments: false
+  onlyLoadAppFromAsar: true
+  enableEmbeddedAsarIntegrityValidation: true
+  grantFileProtocolExtraPrivileges: false
+  resetAdHocDarwinSignature: true
+mac:
+  target: dmg
+  category: public.app-category.video
+  identity: "-"
+  hardenedRuntime: false
+  artifactName: Aqui-Studio-${version}-mac-${arch}.${ext}
+  extendInfo:
+    NSCameraUsageDescription: Aqui Studio filme ton visage quand tu enregistres.
+    NSMicrophoneUsageDescription: Aqui Studio enregistre ta voix quand tu enregistres.
+dmg: { title: Aqui Studio, backgroundColor: "#1c1b1a", iconSize: 110, contents: [{ x: 150, y: 190 }, { x: 390, y: 190, type: link, path: /Applications }] }
+win:
+  target: nsis
+  artifactName: Aqui-Studio-${version}-windows-${arch}.${ext}
+nsis: { oneClick: true, perMachine: false, deleteAppDataOnUninstall: false, installerLanguages: [fr_FR], language: "1036" }
+publish: null

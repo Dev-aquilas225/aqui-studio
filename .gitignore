@@ -1,0 +1,8 @@
+node_modules/
+dist*/
+src/vendor/
+src/socle.json
+.DS_Store
+.env*
+*.pem
+*.log

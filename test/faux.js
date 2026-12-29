@@ -1,0 +1,11 @@
+// Fausse caméra, faux écran, fausse voix, tous à la même heure
+export const faux = `
+    const heure = () => performance.timeOrigin + performance.now();
+    const usine = URL.createObjectURL(new Blob(['onmessage = ({ data: { flux, W, H, fond } }) => { const e = flux.getWriter(), c = new OffscreenCanvas(W, H), x = c.getContext("2d"); let k = 0; setInterval(async () => { const t = performance.timeOrigin + performance.now(), on = t % 1000 < 120; x.fillStyle = on ? "#fff" : fond; x.fillRect(0, 0, W, H); x.fillStyle = "#000"; x.font = H / 6 + "px sans-serif"; x.fillText(k++, W / 3, H / 2); const f = new VideoFrame(c, { timestamp: performance.now() * 1000 }); await e.write(f).catch(() => f.close()); }, 33); }']));
+    const faux = (W, H, fond) => { const g = new MediaStreamTrackGenerator({ kind: 'video' }), w = new Worker(usine); (window.ouvriers ??= []).push(w); w.postMessage({ flux: g.writable, W, H, fond }, [g.writable]); return new MediaStream([g]); };
+    const usineSon = URL.createObjectURL(new Blob(['onmessage = ({ data: flux }) => { const e = flux.getWriter(), sr = 48000, n = 480; let i = 0; const t0 = performance.now(), base = performance.timeOrigin; setInterval(() => { while (t0 + (i + 1) * 10 <= performance.now()) { const d = new Float32Array(n); for (let j = 0; j < n; j++) { const m = base + t0 + i * 10 + j / 48; d[j] = m % 1000 < 120 ? 0.3 * Math.sin(m * 2.7) : 0; } e.write(new AudioData({ format: "f32-planar", sampleRate: sr, numberOfFrames: n, numberOfChannels: 1, timestamp: (t0 + i * 10) * 1000, data: d })).catch(() => {}); i++; } }, 5); }']));
+    const sonne = () => { const g = new MediaStreamTrackGenerator({ kind: 'audio' }), w = new Worker(usineSon); (window.ouvriers ??= []).push(w); w.postMessage(g.writable, [g.writable]); return g; };
+    navigator.mediaDevices.getUserMedia = async () => new MediaStream([...faux(1280, 720, '#335').getVideoTracks(), sonne()]);
+    navigator.mediaDevices.getDisplayMedia = async () => faux(1920, 1080, '#533');
+    navigator.mediaDevices.enumerateDevices = async () => [{ kind: 'videoinput', deviceId: 'c', label: 'Caméra' }, { kind: 'audioinput', deviceId: 'm', label: 'Micro' }];
+    document.querySelector('#neuf').click();`;

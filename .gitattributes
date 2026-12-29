@@ -1,0 +1,7 @@
+# Les mêmes fins de ligne partout : une mise à jour compare les fichiers octet par octet
+* text=auto eol=lf
+*.mp4 binary
+*.ttf binary
+*.png binary
+*.ico binary
+*.icns binary

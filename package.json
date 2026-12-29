@@ -1,0 +1,36 @@
+{
+  "name": "aqui-studio",
+  "productName": "Aqui Studio",
+  "version": "0.3.11",
+  "description": "Filme ton écran et ton visage, coupe les silences, monte avec ton IA.",
+  "author": "Aquilas Dev",
+  "license": "AGPL-3.0-only",
+  "engines": { "node": ">=22" },
+  "private": true,
+  "type": "module",
+  "main": "src/depart.js",
+  "scripts": {
+    "composants": "node scripts/composants.mjs && node scripts/socle.mjs",
+    "prestart": "npm run composants",
+    "start": "electron scripts/atelier.mjs",
+    "pretest": "npm run composants",
+    "test": "node --test \"test/*.test.js\"",
+    "preessai": "npm run composants",
+    "essai": "node test/lancer.mjs",
+    "verifier": "electron . --verifier",
+    "mac": "npm run composants && electron-builder --mac --arm64",
+    "windows": "npm run composants && electron-builder --win --x64",
+    "cle-maj": "node scripts/publier.mjs cle",
+    "publier": "npm run composants && node scripts/publier.mjs"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.25.0"
+  },
+  "devDependencies": {
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0",
+    "mediabunny": "^1.66.8",
+    "@huggingface/transformers": "^4.4.0",
+    "onnxruntime-web": "1.31.1"
+  }
+}

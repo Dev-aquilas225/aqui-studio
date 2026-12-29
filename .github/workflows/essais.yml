@@ -1,0 +1,27 @@
+# À chaque proposition : la logique, puis la vraie app, sur un vrai Windows et un vrai Mac. Rien n'est publié.
+name: Essais
+on:
+  push: { branches: [main] }
+  pull_request:
+permissions: { contents: read }
+concurrency: { group: "essais-${{ github.ref }}", cancel-in-progress: true }
+jobs:
+  essayer:
+    name: ${{ matrix.nom }}
+    strategy: { fail-fast: false, matrix: { include: [{ nom: Windows, os: windows-latest }, { nom: Mac, os: macos-latest }] } }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@v5
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - name: La logique
+        run: npm test
+      - name: Ce que cette machine sait faire
+        if: ${{ !cancelled() }}
+        run: npm run verifier
+      - name: La vraie app
+        if: ${{ !cancelled() }}
+        run: npm run essai

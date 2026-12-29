@@ -1,0 +1,17 @@
+// L'IA monte sous tes yeux. Avec AQUI_CLAUDE=<faux ou vrai Claude Code> ; la prise doit être dans videos/vraie-prise
+import fs from 'node:fs'; import path from 'node:path'; import assert from 'node:assert/strict';
+export default async ({ js, dire, photo, attendre, dodo, DOSSIER, w }) => {
+  const id = 'vraie-prise', f = path.join(DOSSIER, id, 'projet.json'), lire = () => JSON.parse(fs.readFileSync(f)), p = lire(); for (const k of ['coupes', 'plans', 'animations', 'miniature', 'legendes', 'ia', 'forts', 'moments', 'carteTitre', 'styleLocal']) delete p[k]; p.style = process.env.AQUI_STYLE ?? 'mots_cles'; p.mots = p.mots.map(({ fort, ...m }) => m); fs.writeFileSync(f, JSON.stringify(p));
+  await js(`await studio.regler({ modele: true, ia: 'claude', profil: 'Développeur web, tutoriels tech et IA' })`); w.reload(); await dodo(1200); await attendre('window.aqui && document.querySelector("#neuf")'); await js(`window.essai = {}; await aqui.montage('${id}')`); await attendre('window.essai?.p');
+  const vue = () => js(`const n = document.querySelector('.direct'), l = [...document.querySelectorAll('.geste')]; return { la: !!n, voile: !!document.querySelector('.voile'), titre: n?.querySelector('.tete b').textContent, comptes: [...document.querySelectorAll('.comptes b')].map(x => x.textContent).join(' / '), gestes: l.length, dernier: l[0]?.innerText.replace(/\\n+/g, ' | '), bouton: n?.querySelector('button').textContent, patte: document.querySelector('.patte')?.style.left, t: +essai.temps().toFixed(2), coupes: essai.p().coupes?.length, textes: essai.p().animations?.length, ia: !!essai.p().ia }`);
+  const t0 = Date.now(); await js(`window.fini = null; essai.monterIA().then(() => { window.fini = 'oui'; }, e => { window.fini = String(e); }); return 1`); let n = 0, vus = 0, pris = new Set(), milieu = null;
+  while (!(await js('return window.fini'))) {
+    const v = await vue(); if (v.la) { assert.equal(v.voile, false, "l'éditeur reste visible"); if (v.gestes !== vus || n % 12 === 0) dire(((Date.now() - t0) / 1000).toFixed(1) + ' s', v.titre, '·', v.comptes, '·', v.gestes, v.dernier ?? '', '·', v.bouton); }
+    const cle = v.titre + (v.gestes > vus ? '+' : ''); if (v.la && !pris.has(cle) && pris.size < 9) { pris.add(cle); await dodo(260); await photo('d' + pris.size); }
+    if (v.gestes > 6 && !milieu) { milieu = v; const d = lire(); assert.ok(!d.coupes && !d.animations && !d.ia, "l'aperçu n'est pas enregistré"); assert.equal(await js(`dispatchEvent(new KeyboardEvent('keydown', { key: 'z', metaKey: true })); return essai.p().coupes.length`), v.coupes, 'annuler attend'); }
+    vus = v.gestes; n++; await dodo(120); if (Date.now() - t0 > 150000) throw new Error('trop long');
+  }
+  assert.equal(await js('return window.fini'), 'oui'); dire('fini en', ((Date.now() - t0) / 1000).toFixed(1), 's'); assert.ok(milieu, 'on a vu des décisions avant la fin'); await dodo(700); await photo('d-fin');
+  const r = await js('const { mots, curseur, paroles, ...x } = essai.p(); return x'); dire(r.coupes.length, 'coupes,', r.plans.length, 'plans,', r.animations.length, 'textes'); assert.ok(r.ia && r.animations.length > 3 && r.miniature.titre.length); assert.equal((await vue()).la, false);
+  await dodo(500); await js('essai.annuler()'); const a = await js('return [essai.p().coupes?.length ?? 0, essai.p().animations?.length ?? 0]'); assert.deepEqual(a, [0, 0], "une seule étape à annuler"); await js('essai.refaire()'); assert.equal(await js('return essai.p().animations.length'), r.animations.length); assert.ok(lire().ia, 'enregistré');
+};

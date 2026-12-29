@@ -1,0 +1,15 @@
+# La case de l'accord des contributeurs doit être cochée. Le texte est lu, jamais exécuté.
+name: Accord
+on:
+  pull_request: { types: [opened, edited, synchronize, reopened] }
+permissions: {}
+jobs:
+  accord:
+    name: Accord accepté
+    runs-on: ubuntu-latest
+    steps:
+      - name: Chercher la case cochée
+        env: { TEXTE: "${{ github.event.pull_request.body }}" }
+        run: |
+          if printf '%s' "$TEXTE" | grep -qiE '^[[:space:]]*[-*][[:space:]]*\[x\].*ACCORD\.md'; then echo "Accord accepté, merci !"; else
+            echo "::error::Lis ACCORD.md, puis coche la case « L'accord » dans le texte de ta proposition."; exit 1; fi

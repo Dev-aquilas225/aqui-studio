@@ -1,0 +1,6 @@
+// npm start : ouvre l'app depuis le code, dans son propre dossier (« aqui-studio-atelier »).
+// Tes vrais réglages et tes vraies vidéos ne bougent pas, et une mise à jour reçue ne remplace jamais ton code.
+import { app } from 'electron'; import crypto from 'node:crypto'; import path from 'node:path';
+const D = path.join(app.getPath('appData'), 'aqui-studio-atelier'); app.setPath('appData', D); app.setPath('videos', path.join(D, 'videos'));
+process.env.AQUI_CLE_MAJ ??= crypto.generateKeyPairSync('ed25519').publicKey.export({ format: 'der', type: 'spki' }).toString('base64'); // une clé jetable : aucune mise à jour ne lui correspond
+console.log(`Atelier : ${D}`); await import('../src/depart.js');

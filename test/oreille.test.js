@@ -1,0 +1,12 @@
+// Ce que la dictée entend (sons fabriqués) et où elle écrit
+import assert from 'node:assert/strict'; import { voixDans, calme, propre, place, glisser } from '../src/ui/oreille.js';
+const sr = 48000, son = (s, f) => Float32Array.from({ length: s * sr }, (_, i) => f(i / sr)), bruit = a => (Math.random() * 2 - 1) * a, parle = (t, a = 0.2) => a * Math.sin(t * 1300) * (0.55 + 0.45 * Math.sin(t * 28));
+assert.equal(voixDans(son(3, () => 0), sr), null); assert.equal(voixDans(son(3, () => bruit(0.004)), sr), null); assert.equal(voixDans(son(3, () => bruit(0.06)), sr), null, 'un ventilateur'); assert.equal(voixDans(son(3, t => t > 1 && t < 1.02 ? 0.5 : bruit(0.001)), sr), null, 'un clic'); assert.equal(voixDans(son(0.1, parle), sr), null);
+const v = voixDans(son(5, t => (t > 1 && t < 3 ? parle(t) : 0) + bruit(0.002)), sr); assert.ok(Math.abs(v.debut - 1) < 0.08 && Math.abs(v.fin - 3) < 0.08 && Math.abs(v.pause - 2) < 0.1, JSON.stringify(v)); assert.ok(voixDans(son(3, t => (t > 1 ? parle(t, 0.01) : 0) + bruit(0.0004)), sr), 'une voix faible');
+assert.ok(Math.abs(calme(son(6, t => t > 3 && t < 3.3 ? 0 : parle(t)), sr, 1, 5) - 3.15) < 0.15);
+for (const t of ['Sous-titres réalisés par la communauté d\'Amara.org', ' [Musique] ', '...', '♪ ♪']) assert.equal(propre(t), ''); assert.equal(propre('Merci.', 0.5), ''); assert.equal(propre('Merci.', 3), 'Merci.'); assert.equal(propre(' Mets  le titre en jaune. '), 'Mets le titre en jaune.');
+const e = (texte, dit, o = {}) => glisser(place(texte, o), dit, o).texte;
+assert.equal(e('', 'Bonjour à tous.'), 'Bonjour à tous.'); assert.equal(e('Déjà écrit.', 'La suite.'), 'Déjà écrit. La suite.'); assert.equal(e('Ton texte', 'Zéro franc.', { court: true }), 'Zéro franc'); assert.equal(e('Ligne', 'Prêt ?', { court: true }), 'Prêt ?');
+assert.equal(e('Ma vidéo\n\n#tech #ia', 'Elle est top.'), 'Ma vidéo Elle est top.\n\n#tech #ia'); assert.equal(e('un gros mot ici', 'petit', { sel: [3, 7] }), 'un petit mot ici'); assert.equal(e('cloud est là', 'Claude', { sel: [0, 5] }), 'Claude est là'); assert.equal(e('ancienne phrase', 'nouvelle phrase', { refaire: true }), 'nouvelle phrase');
+assert.equal(e('', 'Paiements intégrés en cinq minutes', { court: true, max: 18 }), 'Paiements intégrés'); assert.equal(e('', 'Anticonstitutionnellement', { court: true, max: 18 }).length, 18); assert.ok(e('x'.repeat(590), 'encore des mots', { max: 600 }).length <= 600); assert.equal(e('garde', ''), 'garde');
+console.log('oreille : bon');

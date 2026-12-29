@@ -1,0 +1,27 @@
+# Fabrique et essaie Aqui Studio sur de vraies machines Windows et Mac. Rien n'est publié : les installateurs restent dans l'onglet Actions.
+name: Installateurs
+on: [workflow_dispatch]
+permissions: { contents: read }
+jobs:
+  fabriquer:
+    strategy: { fail-fast: false, matrix: { include: [{ os: windows-latest, cible: --win --x64 }, { os: macos-latest, cible: --mac --arm64 --x64 }] } }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 24 }
+      - run: npm ci
+      - run: npm test
+      - run: npm run essai
+      - run: npx electron-builder ${{ matrix.cible }}
+      - name: Vérifier l'app fabriquée (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $p = Start-Process "dist/win-unpacked/Aqui Studio.exe" "--verifier=verif.json" -PassThru -Wait
+          Get-Content verif.json; exit $p.ExitCode
+      - name: Vérifier l'app fabriquée (Mac)
+        if: runner.os == 'macOS'
+        run: '"dist/mac-arm64/Aqui Studio.app/Contents/MacOS/Aqui Studio" --verifier'
+      - uses: actions/upload-artifact@v5
+        with: { name: "${{ matrix.os }}", path: "dist/Aqui-Studio-*.*" }

@@ -1,0 +1,26 @@
+name: J'ai essayé
+description: Raconte ton essai, même si tout a marché.
+labels: [essai]
+body:
+  - type: input
+    id: ordi
+    attributes: { label: "Ton ordinateur", placeholder: "Windows 11, 8 Go de mémoire" }
+    validations: { required: true }
+  - type: input
+    id: version
+    attributes: { label: "Version d'Aqui Studio", description: "Elle est écrite dans Réglages.", placeholder: "0.3.11" }
+    validations: { required: true }
+  - type: checkboxes
+    id: marche
+    attributes:
+      label: Ce qui a marché
+      options:
+        - label: L'installation
+        - label: Filmer l'écran et la caméra
+        - label: Le micro
+        - label: Couper les silences
+        - label: Le montage par l'IA
+        - label: Créer la vidéo
+  - type: textarea
+    id: reste
+    attributes: { label: "Et le reste ?", description: "Ce qui a coincé, ce qui était lent, ce que tu n'as pas compris." }

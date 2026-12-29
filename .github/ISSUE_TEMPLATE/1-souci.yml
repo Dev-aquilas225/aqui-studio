@@ -1,0 +1,19 @@
+name: Un souci
+description: Quelque chose ne marche pas.
+labels: [souci]
+body:
+  - type: textarea
+    id: quoi
+    attributes: { label: "Que s'est-il passé ?", description: "Une capture d'écran aide beaucoup. Cache tes infos privées." }
+    validations: { required: true }
+  - type: textarea
+    id: refaire
+    attributes: { label: "Comment le refaire ?", placeholder: "1. J'ouvre…\n2. Je clique sur…" }
+  - type: input
+    id: ordi
+    attributes: { label: "Ton ordinateur", placeholder: "Windows 11, 8 Go de mémoire" }
+    validations: { required: true }
+  - type: input
+    id: version
+    attributes: { label: "Version d'Aqui Studio", description: "Elle est écrite dans Réglages.", placeholder: "0.3.11" }
+    validations: { required: true }

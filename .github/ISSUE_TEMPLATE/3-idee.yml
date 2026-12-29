@@ -1,0 +1,17 @@
+name: Une idée
+description: Ce qui manque, ou ce qui serait mieux.
+labels: [idée]
+body:
+  - type: textarea
+    id: idee
+    attributes: { label: "Ton idée" }
+    validations: { required: true }
+  - type: textarea
+    id: pourquoi
+    attributes: { label: "Dans quel cas ça t'aiderait ?" }
+  - type: checkboxes
+    id: aide
+    attributes:
+      label: Et toi ?
+      options:
+        - label: Je veux bien la coder

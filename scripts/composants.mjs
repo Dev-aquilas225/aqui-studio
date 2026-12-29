@@ -1,0 +1,5 @@
+// Copie dans l'app les seuls fichiers dont la page a besoin (au lieu de plusieurs centaines de Mo de modules).
+import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath } from 'node:url';
+const R = path.join(path.dirname(fileURLToPath(import.meta.url)), '..'), M = path.join(R, 'node_modules'), V = path.join(R, 'src', 'vendor'), O = 'onnxruntime-web/dist/ort-wasm-simd-threaded.asyncify';
+fs.mkdirSync(V, { recursive: true });
+for (const [n, de] of Object.entries({ 'mediabunny.mjs': 'mediabunny/dist/bundles/mediabunny.min.mjs', 'transformers.mjs': '@huggingface/transformers/dist/transformers.min.js', 'ort-wasm-simd-threaded.asyncify.mjs': O + '.mjs', 'ort-wasm-simd-threaded.asyncify.wasm': O + '.wasm' })) fs.copyFileSync(path.join(M, de), path.join(V, n));

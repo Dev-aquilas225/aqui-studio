@@ -1,0 +1,15 @@
+# Composants utilisés par Aqui Studio
+
+| Composant | Rôle | Licence |
+|---|---|---|
+| Electron | l'app Windows et Mac | MIT |
+| Mediabunny | lire et fabriquer les vidéos | MPL-2.0 |
+| Transformers.js, Hugging Face | faire tourner l'écoute | Apache-2.0 |
+| ONNX Runtime Web, Microsoft | calculs de l'écoute | MIT |
+| Whisper small, OpenAI | l'écoute, téléchargée par l'utilisateur | MIT |
+| SDK Anthropic | l'IA avec une clé API | Apache-2.0 |
+| Poppins, Indian Type Foundry | les textes | SIL Open Font License 1.1 |
+
+Les textes complets sont dans le dossier `licences`. Electron ajoute aussi les siens dans l'app installée.
+
+Le code d'Aqui Studio est sous licence AGPL v3 : [LICENSE](LICENSE). Le nom, l'aigle et les vidéos ne le sont pas : [MARQUE.md](MARQUE.md). Les extraits de la communauté appartiennent à leurs auteurs.
