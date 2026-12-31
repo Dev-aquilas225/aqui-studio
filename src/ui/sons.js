@@ -1,5 +1,5 @@
 // Les sons : ceux de l'app, ceux recréés d'une vidéo, ceux de la communauté. Deux sortes : les effets sonores, et les sons de fond.
-import { SR, EFFETS, effet, infos, apprendre, nettoyerRecette, nommer, empreinteDe } from './effets.js'; import { nettoyerFond, nommerFond } from './fond.js'; import { E } from './base.js';
+import { SR, EFFETS, LETTRES, effet, infos, apprendre, nettoyerRecette, nommer, empreinteDe } from './effets.js'; import { nettoyerFond, nommerFond } from './fond.js'; import { BANQUE, RAYONS } from './banque.js'; import { E, options } from './base.js';
 const atelier = (x, ceder, avance = () => {}) => new Promise((ok, non) => { const f = new Worker('atelier.js', { type: 'module' }), fin = (g, v) => { f.terminate(); g(v); }; f.onerror = e => fin(non, new Error(e.message || "L'atelier des sons n'a pas démarré.")); f.onmessage = ({ data: d }) => d.avance ? avance(d.avance) : d.erreur ? fin(non, new Error(d.erreur)) : fin(ok, d); f.postMessage(x, ceder); });
 export const NEUF = 7 * 864e5, new_ = '<span class="new">New</span>';
 
@@ -24,10 +24,14 @@ export const relireSons = async () => ranger(await studio.relireSons()); // et c
 export const garderSons = async (l, prive) => l.length ? ranger(await studio.garderSons(l.map(({ id, type, nom, recette }) => ({ id, type, nom, recette })), prive)) : E.sons;
 export const listeEffets = () => ({ aucun: 'Aucun', ...EFFETS, ...Object.fromEntries((E.sons ?? []).filter(x => x.type === 'effet').map(x => [x.id, { nom: x.nom + (x.neuf ? ' · New' : '') }])) });
 
+/// Le menu d'un style : l'essentiel, puis les rayons de la banque
+export const menuEffets = (l, choisi) => options(l, choisi) + Object.entries(RAYONS).map(([k, nom]) => `<optgroup label="${nom}">${options(Object.fromEntries(Object.entries(BANQUE).filter(([, x]) => x.rayon === k)), choisi)}</optgroup>`).join('');
+
 /// Un fond, prêt à écouter ou à ranger dans « Ma musique »
 export async function wavDe(recette) {
   const { g, d } = await atelier({ fond: recette }, []), n = g.length, b = new DataView(new ArrayBuffer(44 + n * 4)), mot = (o, t) => [...t].forEach((c, i) => b.setUint8(o + i, c.charCodeAt(0))); mot(0, 'RIFF'); b.setUint32(4, 36 + n * 4, true); mot(8, 'WAVEfmt '); b.setUint32(16, 16, true); b.setUint16(20, 1, true); b.setUint16(22, 2, true); b.setUint32(24, SR, true); b.setUint32(28, SR * 4, true); b.setUint16(32, 4, true); b.setUint16(34, 16, true); mot(36, 'data'); b.setUint32(40, n * 4, true);
   for (let i = 0; i < n; i++) { b.setInt16(44 + i * 4, g[i] * 32000, true); b.setInt16(46 + i * 4, d[i] * 32000, true); } return new Uint8Array(b.buffer);
 }
 /// Le dessin d'un effet : sa force au fil du temps
-export function dessin(k) { const x = effet(k), N = 22, l = Array.from({ length: N }, (_, i) => { let m = 0; for (let j = Math.floor(i * x.length / N); j < (i + 1) * x.length / N; j++) m = Math.max(m, Math.abs(x[j])); return m; }), h = Math.max(...l); return `<svg class="onde" viewBox="0 0 88 30" aria-hidden="true">${l.map((v, i) => { const y = Math.max(2, Math.sqrt(v / h) * 28); return `<rect x="${i * 4}" y="${(15 - y / 2).toFixed(1)}" width="2.4" height="${y.toFixed(1)}" rx="1.2"/>`; }).join('')}</svg>`; }
+const force = (k, N) => { const x = effet(k); return Array.from({ length: N }, (_, i) => { let m = 0; for (let j = Math.floor(i * x.length / N); j < (i + 1) * x.length / N; j++) m = Math.max(m, Math.abs(x[j])); return m; }); };
+export function dessin(k) { const l = BANQUE[k] ? [...BANQUE[k].onde].map(c => (LETTRES.indexOf(c) / 35) ** 2) : force(k, 22), h = Math.max(...l); return `<svg class="onde" viewBox="0 0 88 30" aria-hidden="true">${l.map((v, i) => { const y = Math.max(2, Math.sqrt(v / h) * 28); return `<rect x="${i * 4}" y="${(15 - y / 2).toFixed(1)}" width="2.4" height="${y.toFixed(1)}" rx="1.2"/>`; }).join('')}</svg>`; }

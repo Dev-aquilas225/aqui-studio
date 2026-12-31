@@ -26,6 +26,9 @@ const recettes = {
 /// avance : le son part un peu avant, pour que son moment le plus fort tombe pile sur la coupe
 export const EFFETS = { pop: { nom: 'Pop', avance: 0 }, tic: { nom: 'Tic-tic', avance: 0 }, ding: { nom: 'Ding', avance: 0 }, declic: { nom: 'Déclic', avance: 0 }, souffle: { nom: 'Souffle', avance: 0.24 }, boum: { nom: 'Boum', avance: 0.045 }, basse: { nom: 'Basse', avance: 0.01 }, impact: { nom: 'Gros boum', avance: 0.02 } };
 
+/// Les vrais bruits qu'on propose à l'IA : assez pour illustrer ce qu'on dit, pas les 320
+export const BRUITS = { 'k-money-register': "caisse, on encaisse de l'argent", 'k-money-coins-pour': 'pluie de pièces', 'k-money-notes': 'billets comptés', 'k-money-card-tap': 'paiement par carte', 'k-mechanical-shutter-light': 'photo', 'k-keyboard-typing-steady-medium': 'clavier', 'k-click-mouse-medium': 'clic de souris', 'k-notification-message-in-clear': 'message reçu', 'k-phone-ring-modern': 'téléphone qui sonne', 'k-phone-vibrate-table': 'téléphone qui vibre', 'k-notification-success-ding-ding': 'bonne réponse', 'k-notification-success-fanfare': 'ta-da, réussite', 'k-notification-error-clear': 'erreur', 'k-notification-failure-wobble': 'raté, drôle', 'k-digital-denied': 'accès refusé', 'k-digital-glitch-clear': 'bug', 'k-digital-hacker': 'hacker', 'k-digital-power-up': "machine qui s'allume", 'k-digital-power-down': "machine qui s'éteint", 'k-celebration-applause-big': 'applaudissements', 'k-celebration-confetti': 'confettis', 'k-celebration-fireworks': "feu d'artifice", 'k-time-clock': 'horloge', 'k-time-alarm': 'réveil', 'k-time-countdown': 'compte à rebours', 'k-data-countup-medium': 'chiffre qui monte', 'k-data-chart-reveal': 'graphique', 'k-riser-2s-strong': 'montée de suspense', 'k-cinematic-drum-big': 'tambour, grande annonce', 'k-cinematic-thunder-big': 'tonnerre', 'k-cinematic-slam-big': 'porte qui claque', 'k-appear-poof': 'pouf, disparition', 'k-shimmer-medium-sparkle': 'magie', 'k-props-doorbell': 'sonnette', 'k-props-page-turn': 'page tournée', 'k-props-splash': 'plouf' };
+
 // ---- les effets recréés d'une vidéo. Une recette, c'est quelques nombres : 14 hauteurs au plus, et pour chacune sa force au fil du temps.
 // lignes : [souffle ?, [hauteurs], 'forces'] ; une lettre par pas, de 0 (rien) à z (le plus fort), 1,5 dB par lettre
 const entre = (v, a, b, k) => { const n = Number(v); return Math.round(Math.min(b, Math.max(a, Number.isFinite(n) ? n : a)) * k) / k; };
@@ -60,6 +63,13 @@ export const empreinteDe = (t, x) => { let a = 2166136261, b = 5381; for (const 
 // ce que l'app connaît en plus de ses huit effets : ceux recréés ici, et ceux de la communauté
 const appris = new Map();
 export function apprendre(r, nom) { const x = nettoyerRecette(r); if (!x) return null; const id = empreinteDe('r', x), a = appris.get(id); if (!a || nom) appris.set(id, { nom: nom || a?.nom || nommer(x), avance: x.avance, recette: x }); if (appris.size > 800) appris.delete(appris.keys().next().value); return id; }
-export const infos = k => Object.hasOwn(EFFETS, k) ? EFFETS[k] : appris.get(k);
+// et la banque de sons tout prêts (banque.js). Le serveur ne l'a pas : il laisse passer leur nom, l'app sait les jouer
+let banque = null;
+export const garnir = l => { banque = l; };
+export const infos = k => Object.hasOwn(EFFETS, k) ? EFFETS[k] : banque && Object.hasOwn(banque, k) ? banque[k] : appris.get(k);
+export const connu = k => typeof k === 'string' && (!!infos(k) || (!banque && /^k-[a-z0-9-]{2,40}$/.test(k)));
 const faits = Object.create(null);
-export const effet = k => faits[k] ??= Object.hasOwn(recettes, k) ? recettes[k]() : appris.has(k) ? jouerRecette(appris.get(k).recette) : undefined;
+export const poser = (k, x) => { faits[k] = x; }, pret = k => !!faits[k] || !banque?.[k];
+export const effet = k => faits[k] ?? (banque && Object.hasOwn(banque, k) ? banque[k].secours && effet(banque[k].secours) : faits[k] = Object.hasOwn(recettes, k) ? recettes[k]() : appris.has(k) ? jouerRecette(appris.get(k).recette) : undefined);
+/// Le même effet, plus haut (ton > 1) ou plus grave. Rend aussi son avance, qui change avec lui
+export function effetAu(k, ton = 1) { const x = effet(k), avance = infos(k)?.avance ?? 0; if (!x || ton === 1) return { x, avance }; const y = new Float32Array(Math.floor((x.length - 1) / ton)); for (let i = 0; i < y.length; i++) { const p = i * ton, a = Math.floor(p); y[i] = x[a] + ((x[a + 1] ?? 0) - x[a]) * (p - a); } return { x: y, avance: avance / ton }; }

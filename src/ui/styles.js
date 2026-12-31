@@ -1,5 +1,5 @@
 // Les styles de montage. Un style n'est que des réglages : le même moteur dessine tout, à l'aperçu comme dans la vidéo.
-import { EFFETS, apprendre, infos } from './effets.js';
+import { EFFETS, apprendre, connu, infos } from './effets.js';
 
 export const POLICES = {
   poppins: { nom: 'Poppins', css: 'Poppins, sans-serif', gras: 900, moyen: 700 },
@@ -54,7 +54,7 @@ const SONS = { ...EFFETS, aucun: 1 };
 export function nettoyerStyle(x, id) {
   const s = x && typeof x === 'object' ? x : {}, c = s.couleurs ?? {}, i = s.image ?? {}, o = s.sons ?? {}, B = BASE;
   for (const r of Object.values(o.recrees && typeof o.recrees === 'object' ? o.recrees : {}).slice(0, 6)) apprendre(r); // les sons recréés voyagent avec le style : ce ne sont que des nombres
-  const son = k => typeof o[k] === 'string' && (Object.hasOwn(SONS, o[k]) || infos(o[k])) ? o[k] : B.sons[k], sons = { texte: son('texte'), coupe: son('coupe'), moment: son('moment'), titre: son('titre') }, recrees = Object.fromEntries(Object.values(sons).flatMap(k => { const r = infos(k)?.recette; return r ? [[k, r]] : []; }));
+  const son = k => typeof o[k] === 'string' && (Object.hasOwn(SONS, o[k]) || connu(o[k])) ? o[k] : B.sons[k], sons = { texte: son('texte'), coupe: son('coupe'), moment: son('moment'), titre: son('titre') }, recrees = Object.fromEntries(Object.values(sons).flatMap(k => { const r = infos(k)?.recette; return r ? [[k, r]] : []; }));
   return {
     id: /^[\w-]{1,60}$/.test(id ?? s.id ?? '') ? id ?? s.id : 'perso', nom: mot(s.nom, 24, 'Mon style'), phrase: mot(s.phrase, 130), ideal: mot(s.ideal, 60), source: mot(s.source, 200), auteur: mot(s.auteur, 24), modele: /^[\w-]{1,60}$/.test(s.modele ?? '') ? s.modele : '', perso: true, // modele : le style public dont il vient
     textes: parmi(s.textes, TEXTES, B.textes), police: parmi(s.police, POLICES, B.police), majuscules: s.majuscules === true, taille: borne(s.taille, 0.7, 1.4, 1), contour: s.contour === true,

@@ -3,7 +3,9 @@ import * as S from './silences.js';
 import { suivre } from './scene.js';
 import { FIXES, PARLE } from './styles.js';
 import { composer, marquer } from './mots.js';
+import { infos } from './effets.js'; import { variante, variantes, souple } from './banque.js';
 
+const TONS = [1, 1.14, 0.9, 1.06, 0.84, 1.2, 0.95], FORCES = [1, 0.78, 0.92, 0.7, 0.86];
 const lesForts = p => p.forts?.length ? p.forts : (p.animations ?? []).filter(a => a.type === 'mot_cle').map(a => a.texte);
 export const motsForts = p => marquer(p.mots ?? [], lesForts(p));
 
@@ -59,11 +61,22 @@ export function monter(p, style = FIXES[0]) {
 
   // les effets sonores, calés sur ce qui arrive à l'image
   const sons = [], O = style.sons, vol = O.volume * (p.effets ?? 1), son = (t, nom, k = 1) => { if (nom && nom !== 'aucun' && vol * k > 0.01 && t < duree - 0.05) sons.push({ t: +t.toFixed(3), nom, vol: +(vol * k).toFixed(3) }); };
+  const bruits = (p.bruits ?? []).filter(b => infos(b.nom) && !S.dans(b.t, retire)).map(b => ({ ...b, t: S.versMontage(b.t, g) })); // les bruits posés à un moment précis, même dans un style sans sons
   for (const c of coupes) son(c, O.coupe);
   for (const x of moments) son(x.debut, O.moment, 0.9);
   if (titre) son(titre.debut, O.titre, 1.2);
   for (const a of anims) if (a.etapes) a.etapes.forEach(e => son(e.t, O.texte)); else if (a.type !== 'image') son(a.debut, O.texte); else son(a.debut, O.texte === 'aucun' ? 'aucun' : 'declic', 0.8);
-  if (O.texte !== 'aucun') { let d = -1; for (const b of blocs) { if (ou(b.debut + 0.05) !== 'visage' && style.textes !== 'karaoke' || !hors(b.debut)) continue; const l = O.partout ? [b.gros[0], ...b.mots.keys().filter(k => k >= b.gros[1])] : b.mots[b.gros[0]].fort ? [b.gros[0]] : []; for (const k of l) { const t = b.mots[k].t; if (t - d >= 0.38 && moments.every(x => Math.abs(x.debut - t) > 0.18)) { son(t, O.texte); d = t; } } } }
+  // sur tes mots : les importants d'abord. Un style qui sonne « partout » en ajoute là où il reste du silence, jamais en rafale
+  if (O.texte !== 'aucun') {
+    const dits = blocs.filter(b => (ou(b.debut + 0.05) === 'visage' || style.textes === 'karaoke') && hors(b.debut)).map(b => b.mots[b.gros[0]]), pris = [...moments.map(x => x.debut), ...bruits.map(b => b.t)], loin = (t, d) => pris.every(x => Math.abs(x - t) >= d);
+    for (const [l, d] of [[dits.filter(m => m.fort), O.partout ? 0.9 : 0.38], [O.partout ? dits.filter(m => !m.fort) : [], 1.9]]) for (const { t } of l) if (loin(t, d)) { son(t, O.texte); pris.push(t); }
+  }
+  for (const b of bruits) { const v = Math.max(0.6, O.volume) * (p.effets ?? 1); if (v > 0.01 && b.t < duree - 0.05) sons.push({ t: +b.t.toFixed(3), nom: b.nom, vol: +v.toFixed(3) }); }
   sons.sort((a, b) => a.t - b.t);
+  // le même effet ne sonne jamais deux fois pareil : un autre son de sa famille d'abord, puis un peu plus haut, plus grave, plus doux
+  const fois = {}; for (const s of sons) {
+    const k = fois[s.nom] = (fois[s.nom] ?? -1) + 1, n = variantes(s.nom), tour = Math.floor(k / n); s.nom = variante(s.nom, k);
+    if (k) s.vol = +(s.vol * FORCES[k % FORCES.length]).toFixed(3); if (tour && souple(s.nom)) s.ton = TONS[(n > 1 ? tour : k) % TONS.length];
+  }
   return { style, g, duree, plans, anims, auto, abs, defaut, ou, blocs, moments, titre, cadre, coupes, sons, centre: suivre(p.ecran ? p.curseur ?? [] : [], 1 / 30, p.duree) };
 }

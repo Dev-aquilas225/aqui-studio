@@ -4,7 +4,7 @@ import * as S from './silences.js';
 import { TAILLE, miseA, dessiner, dessinerPapier } from './scene.js';
 import { dessinerTextes, dessinerMarque, dessinerEclat } from './textes.js';
 import { monter } from './monteur.js';
-import { infos, effet } from './effets.js';
+import { effetAu } from './effets.js'; import { charger } from './banque.js';
 import { flouter, zones } from './visages.js';
 
 export const SR = 48000, IPS = 30;
@@ -90,6 +90,8 @@ export function image(ctx, p, mt, t, m, { ecran, visage, images }) {
 }
 
 // ---- le son : voix remontée au bon niveau, coupes sans clic, musique dessous
+/// Les effets, posés sur la bande-son
+async function semer(x, sons) { await charger(sons.map(s => s.nom)); for (const { t, nom, vol, ton } of sons) { const { x: e, avance } = effetAu(nom, ton); if (!e) continue; const o = Math.round((t - avance) * SR); for (let i = Math.max(0, -o), f = Math.min(e.length, x.length - o); i < f; i++) x[o + i] += e[i] * vol * 0.5; } }
 export async function mixer(son, g, act, musique, sons = []) {
   const n = Math.round(S.dureeDe(g) * SR), x = new Float32Array(n), F = Math.round(0.006 * SR); let s = 0, e = 0, k = 0;
   for (let i = 0; i < act.length; i++) if (act[i]) for (let j = Math.round(i * S.PAS * SR), f = Math.min(son.length, j + 480); j < f; j += 4) { e += son[j] * son[j]; k++; }
@@ -99,7 +101,7 @@ export async function mixer(son, g, act, musique, sons = []) {
     for (let i = 0; i < l; i++) x[o + i] = (son[d + i] ?? 0) * gain * Math.min(1, i / F, (l - i) / F);
   }
   S.egaliser(x, act, g, SR);
-  for (const { t, nom, vol } of sons) { const e = effet(nom), o = Math.round((t - infos(nom).avance) * SR); for (let i = Math.max(0, -o), f = Math.min(e.length, n - o); i < f; i++) x[o + i] += e[i] * vol * 0.5; } // les effets, sous la voix
+  await semer(x, sons); // sous la voix
   const L = x, R = musique ? x.slice() : x;
   if (musique) {
     const v = 10 ** (-18 / 20) * 10 ** (-(musique.sous ?? 17) / 20); let em = 0, km = 0;
@@ -157,7 +159,7 @@ export async function extraire(adresse, { de, long, sons }) {
   const v = await ouvrirVideo(adresse); let out, fini, s;
   try {
     if (!await v.video?.canDecode()) throw new Error("Ton ordinateur ne sait pas lire cette vidéo. Essaie un fichier MP4."); const t0 = await v.video.getFirstTimestamp(), total = await v.input.computeDuration(), N = Math.floor(Math.min(long, total - de - 0.1) * IPS), k = Math.min(1, 864 / Math.max(v.w, v.h)), W = 2 * Math.round(v.w * k / 2), H = 2 * Math.round(v.h * k / 2), n = Math.round(N / IPS * SR), x = new Float32Array(n), F = 0.25 * SR; if (N < IPS) throw new Error('Cette vidéo est trop courte.');
-    if (sons) for (const { t, nom, vol } of sons) { const e = effet(nom), o = Math.round((t - infos(nom).avance) * SR); for (let i = Math.max(0, -o); i < e.length && o + i < n; i++) x[o + i] += e[i] * vol * 0.5; }
+    if (sons) await semer(x, sons);
     else if (await v.audio?.canDecode()) { const sr = await v.audio.getSampleRate(), y = new Float32Array(Math.ceil(N / IPS * sr)); for await (const { buffer: b, timestamp } of new M.AudioBufferSink(v.audio).buffers(de, de + N / IPS)) { const p = Math.round((timestamp - de) * sr); for (let c = 0; c < b.numberOfChannels; c++) { const d = b.getChannelData(c); for (let i = Math.max(0, -p); i < d.length && p + i < y.length; i++) y[p + i] += d[i] / b.numberOfChannels; } } x.set((await reechantillonner(y, sr, SR)).subarray(0, n)); }
     for (let i = 0; i < n; i++) x[i] = Math.max(-0.95, Math.min(0.95, x[i])) * Math.min(1, (n - i) / F);
     const cible = new M.BufferTarget(), toile = new OffscreenCanvas(W, H), ctx = toile.getContext('2d', { alpha: false }), aac = await M.canEncodeAudio('aac', { numberOfChannels: 1, sampleRate: SR, bitrate: 96000 }); out = new M.Output({ format: new M.Mp4OutputFormat({ fastStart: 'in-memory' }), target: cible });

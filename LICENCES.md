@@ -9,6 +9,7 @@
 | Whisper small, OpenAI | l'écoute, téléchargée par l'utilisateur | MIT |
 | DeepFilterNet3, Hendrik Schröter | enlever les bruits de fond | MIT ou Apache-2.0 |
 | YuNet, Shiqi Yu | trouver les visages à flouter | MIT |
+| SFX Kit, Wyzowl | les 320 effets sonores | CC0-1.0 |
 | SDK Anthropic | l'IA avec une clé API | Apache-2.0 |
 | Poppins, Indian Type Foundry | les textes | SIL Open Font License 1.1 |
 

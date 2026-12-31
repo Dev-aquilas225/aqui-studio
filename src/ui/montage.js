@@ -2,7 +2,7 @@
 import { PAS, fusion, dans } from './silences.js';
 import { ICONES } from './textes.js';
 import { PARLE, TEXTES, POLICES, MOMENTS, COUPES, POSITIONS } from './styles.js';
-import { EFFETS } from './effets.js';
+import { EFFETS, BRUITS, connu } from './effets.js';
 import { simple, recaler } from './mots.js';
 
 const phrasesDe = l => l.map(p => `[${p.debut.toFixed(2)}-${p.fin.toFixed(2)}] ${p.mots.map(m => m.t.toFixed(2) + ':' + m.mot).join(' ')}`).join('\n');
@@ -20,6 +20,7 @@ function regles({ ecran, style, images = [] }) {
   }
   if (style.moments.length) l.push(`- moments : {"type","t","fin"} ${style.moments.map(m => m === 'papier' ? '"papier" (1,5 à 2,5 s) = l\'idée à retenir' : '"noir_blanc" (1,5 à 2 s) = une difficulté, un manque').join(' ; ')}. Seulement quand on voit son visage en plein écran, ${style.rythme < 2.5 ? 'un toutes les 5 à 7 s' : '1 à 3 par 30 s'}, jamais deux fois le même à la suite.`);
   if (style.titre) l.push(`- carte_titre : {"lignes": 2 lignes très courtes (4 mots en tout),"sous": 2 à 5 mots,"t": un temps entre 1,5 et 5 s, à la fin d'une phrase}. Elle passe en plein écran pendant qu'il parle.`);
+  if (style.sons?.volume > 0) l.push(`- effets : un vrai bruit quand il parle d'une chose précise, comme la caisse quand l'argent rentre : {"t","son"}. « t » = le temps exact du mot, copié de la liste. Un toutes les 6 s au plus, jamais deux fois le même, aucun si rien ne colle vraiment à ce qu'il dit. « son » parmi ${liste(BRUITS)}.`);
   if (images.length) l.push(`- images : il a ajouté ${images.map(i => `"${i}"`).join(', ')}. Place chacune au moment où il en parle : {"nom","t","duree": 2 à 4,"cadre":"carte" ou "plein"}. Si rien ne correspond, ne la mets pas.`);
   if (style.consigne) l.push(`- Le style choisi, « ${style.nom} » : ${style.consigne}`);
   l.push(`- miniature : titre de 2 lignes courtes (3 à 7 mots en tout), surtitre court, « orange » = un mot du titre, « t » = un des temps écrits sur la planche de portraits (regard franc, bouche fermée ou sourire).`);
@@ -28,7 +29,7 @@ function regles({ ecran, style, images = [] }) {
   l.push(`- doute : ce qu'il doit vérifier lui-même (mot incertain, information privée visible à l'écran).`);
   return l.join('\n');
 }
-const FORME = '{"phrases_a_couper":[[0,0,""]],"doute":[""],"plans":[],"animations":[],"mots_forts":[],"corrections":[],"moments":[],"carte_titre":null,"images":[],"miniature":{"titre":["",""],"surtitre":"","orange":"","t":0},"legendes":{}}';
+const FORME = '{"phrases_a_couper":[[0,0,""]],"doute":[""],"plans":[],"animations":[],"mots_forts":[],"corrections":[],"moments":[],"carte_titre":null,"effets":[],"images":[],"miniature":{"titre":["",""],"surtitre":"","orange":"","t":0},"legendes":{}}';
 const intro = d => `Tu montes une vidéo pour les réseaux : ${d.ecran ? 'un tutoriel, son écran avec son visage dans une bulle' : 'le créateur face caméra'}. Le logiciel coupe déjà les silences et fabrique la vidéo. Tu donnes seulement les décisions, en une fois. Durée de la prise : ${d.duree.toFixed(1)} s. Tous les temps sont en secondes de la prise.\nCréateur : ${d.profil || 'non précisé'}`;
 const vues = d => `Images jointes : ${d.nbEcrans ? `${d.nbEcrans} planche${d.nbEcrans > 1 ? 's' : ''} de l'écran avec le temps sous chaque vignette, puis ` : ''}une planche de portraits avec leur temps.`;
 
@@ -82,7 +83,7 @@ const CHOIX_STYLE = `- "textes" : ${liste(TEXTES)}
 - "moments" : ${liste(MOMENTS)} ; "titre" : true pour une carte titre plein écran
 - "coupes" : ${liste(COUPES)} ; "alterne" de 1 (jamais) à 1.35 : plans serrés puis larges ; "rythme" de 1.2 à 12 : secondes entre deux changements de plan
 - "image" : {"contraste" de 0.8 à 1.35, "saturation" de 0 à 1.6}
-- "sons" : {"texte","coupe","moment","titre"} parmi ${liste(EFFETS)}, "aucun" ; "partout" : un son à chaque groupe de mots ; "volume" de 0 à 1`;
+- "sons" : {"texte","coupe","moment","titre"} parmi ${liste(EFFETS)}, "aucun", ou un vrai bruit de la liste des effets ; "partout" : un son à chaque groupe de mots ; "volume" de 0 à 1`;
 /// Un style n'a ni plans ni textes : on le reconnaît à ses propres champs.
 export const lireStyle = t => { const d = lireObjet(t, d => d && typeof d.nom === 'string' && 'textes' in d); return d && { ...d, manque: txt(d.manque, 260) }; };
 
@@ -117,7 +118,7 @@ export function corriger(mots, corrections) {
 /// Le montage actuel, dans les mots de l'IA, pour lui demander une retouche
 export const versIA = p => ({ phrases_a_couper: (p.coupes ?? []).filter(c => c.actif !== false).map(c => [c.debut, c.fin, c.raison ?? '']), plans: (p.plans ?? []).filter(x => x.actif !== false).map(x => ({ debut: x.debut, fin: x.fin, ...x.nom === 'visage' ? { disposition: 'visage' } : x.nom === 'entier' ? { ecran_entier: true } : { zoom: x.zoom } })),
   animations: (p.animations ?? []).filter(a => a.actif !== false && a.type !== 'image').map(a => a.type === 'accroche' ? { type: a.type, debut: a.debut, fin: a.fin, texte: a.texte, sous_texte: a.sous_texte } : a.etapes ? { type: a.type, fin: a.fin, etapes: a.etapes } : { type: a.type, t: a.debut, duree: +(a.fin - a.debut).toFixed(2), texte: a.texte, valeur: a.valeur, suffixe: a.suffixe, sous_texte: a.sous_texte, icone: a.icone }),
-  images: (p.animations ?? []).filter(a => a.actif !== false && a.type === 'image').map(a => ({ nom: a.titre, t: a.debut, duree: +(a.fin - a.debut).toFixed(2), cadre: a.cadre })), mots_forts: p.forts ?? [], corrections: [], moments: p.moments ?? [], carte_titre: p.carteTitre ?? null, miniature: p.miniature ?? {}, legendes: p.legendes ?? {}, voix_nette: !!p.nette, flouter_passants: !!p.flou?.actif });
+  images: (p.animations ?? []).filter(a => a.actif !== false && a.type === 'image').map(a => ({ nom: a.titre, t: a.debut, duree: +(a.fin - a.debut).toFixed(2), cadre: a.cadre })), effets: (p.bruits ?? []).map(b => ({ t: b.t, son: b.nom })), mots_forts: p.forts ?? [], corrections: [], moments: p.moments ?? [], carte_titre: p.carteTitre ?? null, miniature: p.miniature ?? {}, legendes: p.legendes ?? {}, voix_nette: !!p.nette, flouter_passants: !!p.flou?.actif });
 
 export function nettoyer(d, { act, duree, phrases, ecran, images = [] }) {
   const notes = [], mots = phrases.flatMap(p => p.mots), liste = x => Array.isArray(x) ? x : [];
@@ -162,10 +163,11 @@ export function nettoyer(d, { act, duree, phrases, ecran, images = [] }) {
     const i = images.find(i => i.titre === x?.nom), t = num(x?.t); if (!i || t == null || dans(t, ret)) continue; const debut = Math.max(0, cale(t) - 0.1);
     animations.push({ type: 'image', nom: i.nom, titre: i.titre, cadre: x.cadre === 'plein' ? 'plein' : 'carte', debut, fin: Math.min(duree, debut + Math.min(6, Math.max(1.5, num(x.duree) ?? 3))) });
   }
+  let bruits = null; if (Array.isArray(d.effets)) { bruits = []; for (const x of d.effets.map(x => ({ t: num(x?.t), nom: x?.son })).filter(x => x.t != null && x.t >= 0 && x.t < duree && connu(x.nom) && !dans(x.t, ret)).sort((a, b) => a.t - b.t)) if (bruits.length < 40 && x.t - (bruits.at(-1)?.t ?? -9) >= 0.4) bruits.push(x); }
   const forts = liste(d.mots_forts).map(x => txt(x, 30)).filter(Boolean).slice(0, 60), corrections = liste(d.corrections).filter(c => txt(c?.[0], 60) && txt(c?.[1], 60)).map(c => [txt(c[0], 60), txt(c[1], 60)]).slice(0, 60);
   const moments = liste(d.moments).map(x => ({ type: x?.type, t: num(x?.t), fin: num(x?.fin) })).filter(x => ['noir_blanc', 'papier'].includes(x.type) && x.t != null && !dans(x.t, ret)).map(x => ({ ...x, fin: Math.min(duree, Math.max(x.t + 1, Math.min(x.t + 4, x.fin ?? x.t + 2))) }));
   const ct = d.carte_titre, cl = liste(ct?.lignes).map(x => txt(x, 18)).filter(Boolean).slice(0, 3), carteTitre = cl.length ? { lignes: cl, sous: txt(ct.sous, 34), ...num(ct.t) != null ? { t: Math.min(8, Math.max(1.2, num(ct.t))) } : {} } : null;
   const m = d.miniature ?? {}, leg = {};
   for (const [k, v] of Object.entries(d.legendes ?? {})) leg[txt(k, 20)] = typeof v === 'string' ? v : [v?.titre, v?.description].filter(Boolean).join('\n\n');
-  return { coupes, plans, animations, forts, corrections, moments, carteTitre, outils: { nette: typeof d.voix_nette === 'boolean' ? d.voix_nette : null, flou: typeof d.flouter_passants === 'boolean' ? d.flouter_passants : null }, reponse: txt(d.reponse, 240), style: d.style && typeof d.style === 'object' && !Array.isArray(d.style) ? d.style : null, miniature: { titre: liste(m.titre).map(x => txt(x, 30)).slice(0, 2), surtitre: txt(m.surtitre, 36), orange: txt(m.orange, 24), t: num(m.t) ?? 0 }, legendes: leg, doute: liste(d.doute).map(x => txt(x, 240)).filter(Boolean), notes };
+  return { coupes, plans, animations, bruits, forts, corrections, moments, carteTitre, outils: { nette: typeof d.voix_nette === 'boolean' ? d.voix_nette : null, flou: typeof d.flouter_passants === 'boolean' ? d.flouter_passants : null }, reponse: txt(d.reponse, 240), style: d.style && typeof d.style === 'object' && !Array.isArray(d.style) ? d.style : null, miniature: { titre: liste(m.titre).map(x => txt(x, 30)).slice(0, 2), surtitre: txt(m.surtitre, 36), orange: txt(m.orange, 24), t: num(m.t) ?? 0 }, legendes: leg, doute: liste(d.doute).map(x => txt(x, 240)).filter(Boolean), notes };
 }

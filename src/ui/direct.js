@@ -3,9 +3,9 @@
 import { q } from './base.js'; import { icone, aigle, ech, el, duree } from './outils.js';
 import { nettoyer } from './montage.js'; import { PARLE } from './styles.js'; import { lireEnCours, gestes, actuels, retraits, etat } from './gestes.js';
 
-const CHAMPS = ['coupes', 'plans', 'animations', 'forts', 'moments', 'mots', 'carteTitre', 'miniature'];
-const FAIT = { coupe: 'Il coupe', plan: 'Il choisit les plans', texte: 'Il pose les textes', mots: 'Il relit tes mots', moment: 'Il ajoute des effets', miniature: 'Il prépare la miniature', legendes: 'Il écrit tes légendes', retrait: 'Il corrige' };
-const TEMPS = { coupe: 1000, plan: 800, texte: 950, moment: 800 }, temps = g => TEMPS[g.genre] ?? 650;
+const CHAMPS = ['coupes', 'plans', 'animations', 'bruits', 'forts', 'moments', 'mots', 'carteTitre', 'miniature'];
+const FAIT = { coupe: 'Il coupe', plan: 'Il choisit les plans', texte: 'Il pose les textes', mots: 'Il relit tes mots', moment: 'Il ajoute des effets', son: 'Il pose les bruits', miniature: 'Il prépare la miniature', legendes: 'Il écrit tes légendes', retrait: 'Il corrige' };
+const TEMPS = { coupe: 1000, plan: 800, texte: 950, moment: 800, son: 900 }, temps = g => TEMPS[g.genre] ?? 650;
 let ecoute = null; studio.quand('ia', t => ecoute?.(t));
 
 /// ed : ce que l'éditeur prête (n, p, mt, refaire, regarder, eclat). arreter : absent si on ne peut plus revenir en arrière.
@@ -35,7 +35,7 @@ export function direct(ed, titre, { retouche = false, arreter } = {}) {
     }
   }
   const suivre = texte => {
-    const r = ctx && lireEnCours(texte); if (!r) return; let x; try { x = nettoyer(r.d, ctx); } catch { return; } s = x; parties = r.fini;
+    const r = ctx && lireEnCours(texte); if (!r) return; let x; try { x = nettoyer(r.d, ctx); } catch { return; } if (retouche && !x.bruits) x.bruits = base.bruits ?? null; s = x; parties = r.fini;
     const l = gestes(x, r.fini).filter(g => !g.cle.startsWith('forts') || PARLE.includes(ed.mt().style.textes)), neufs = l.filter(g => !vus.has(g.cle)); if (retouche && fini) neufs.unshift(...retraits(actuels(base), l)); for (const g of neufs) vus.add(g.cle); file.push(...neufs);
     if (file.length) { tour++; boucle ??= derouler(); reveil(); }
   };
@@ -44,7 +44,7 @@ export function direct(ed, titre, { retouche = false, arreter } = {}) {
     async lire(phrases, contexte) {
       ctx = contexte; for (const k of CHAMPS) base[k] = p[k]; // le projet tel qu'il est maintenant, une fois ses mots écoutés
       if (retouche) for (const g of actuels(p)) { vus.add(g.cle); faits.add(g.cle); }
-      else { images = (p.animations ?? []).filter(a => a.type === 'image'); Object.assign(p, { coupes: [], plans: [], animations: images, forts: [], moments: [], mots: p.mots.map(({ fort, ...m }) => m) }); delete p.carteTitre; ed.refaire(); comptes(); const t = Math.round(p.duree - ed.mt().duree); if (t) carte({ genre: 'silence', icone: 'ciseaux', t: null, titre: `${t} s de silence avalées`, note: '' }); ecoute = suivre; }
+      else { images = (p.animations ?? []).filter(a => a.type === 'image'); Object.assign(p, { coupes: [], plans: [], animations: images, forts: [], moments: [], bruits: (p.bruits ?? []).filter(b => b.mien), mots: p.mots.map(({ fort, ...m }) => m) }); delete p.carteTitre; ed.refaire(); comptes(); const t = Math.round(p.duree - ed.mt().duree); if (t) carte({ genre: 'silence', icone: 'ciseaux', t: null, titre: `${t} s de silence avalées`, note: '' }); ecoute = suivre; }
       const ici = ++tour; for (let i = 0; vivant && ici === tour; i++) { const f = phrases[i % phrases.length], t = f.mots.map(m => m.mot).join(' '); ed.regarder(f.debut + 0.2, 0); mener(f.debut); sous.textContent = `« ${t.length > 74 ? t.slice(0, 73).trimEnd() + '…' : t} »`; await pause(700); }
     },
     /// Toute la réponse est là : on montre ce qui reste, puis on rend le projet comme il était. L'éditeur pose alors le vrai montage.
