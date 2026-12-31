@@ -7,6 +7,8 @@
 | Transformers.js, Hugging Face | faire tourner l'écoute | Apache-2.0 |
 | ONNX Runtime Web, Microsoft | calculs de l'écoute | MIT |
 | Whisper small, OpenAI | l'écoute, téléchargée par l'utilisateur | MIT |
+| DeepFilterNet3, Hendrik Schröter | enlever les bruits de fond | MIT ou Apache-2.0 |
+| YuNet, Shiqi Yu | trouver les visages à flouter | MIT |
 | SDK Anthropic | l'IA avec une clé API | Apache-2.0 |
 | Poppins, Indian Type Foundry | les textes | SIL Open Font License 1.1 |
 

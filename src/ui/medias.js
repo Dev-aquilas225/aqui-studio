@@ -5,6 +5,7 @@ import { TAILLE, miseA, dessiner, dessinerPapier } from './scene.js';
 import { dessinerTextes, dessinerMarque, dessinerEclat } from './textes.js';
 import { monter } from './monteur.js';
 import { infos, effet } from './effets.js';
+import { flouter, zones } from './visages.js';
 
 export const SR = 48000, IPS = 30;
 export const url = (id, nom) => nom[0] === '/' ? nom : `/videos/${id}/${nom}`; // « /… » : un fichier de l'app
@@ -54,8 +55,26 @@ export async function lireSon(v, avance) {
   }
   return { son: await reechantillonner(x.subarray(0, Math.ceil(duree * sr)).slice(), sr, SR), duree };
 }
+// ---- la voix sans les bruits de fond, et les visages des passants : calculés une fois, gardés à côté de la vidéo
+export const NETTE = 'voix-nette.wav', VISAGES = 'visages.json';
+export const soigner = (tache, d, avance, signal) => new Promise((ok, non) => {
+  const f = new Worker('soigner.js', { type: 'module' }), fin = (g, x) => { f.terminate(); g(x); }; signal?.addEventListener('abort', () => fin(non, new Arret('Arrêté.')), { once: true });
+  f.onerror = e => fin(non, new Error(e.message || "Le nettoyage n'a pas démarré.")); f.onmessage = ({ data: m }) => m.type === 'avance' ? avance?.(m.x) : m.type === 'fini' ? fin(ok, m.r) : fin(non, new Error(m.message)); f.postMessage({ tache, ...d }, d.son ? [d.son.buffer] : []); // le son passe sans être copié
+});
+async function deposer(id, nom, octets) { const n = await studio.ouvrir(id, 'prise-' + nom); try { for (let a = 0; a < octets.length; a += 4e6) await studio.ecrire(n, octets.slice(a, a + 4e6)); } finally { await studio.fermer(n); } await studio.valider(id, nom); }
+export function enWav(x) { const o = new Uint8Array(44 + 2 * x.length), v = new DataView(o.buffer), t = (a, s) => { for (let i = 0; i < 4; i++) o[a + i] = s.charCodeAt(i); }; t(0, 'RIFF'); v.setUint32(4, 36 + 2 * x.length, true); t(8, 'WAVE'); t(12, 'fmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, SR, true); v.setUint32(28, 2 * SR, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); t(36, 'data'); v.setUint32(40, 2 * x.length, true); for (let i = 0; i < x.length; i++) v.setInt16(44 + 2 * i, Math.max(-32768, Math.min(32767, Math.round(x[i] * 32767))), true); return o; }
+const existe = async (id, nom) => (await fetch(url(id, nom), { method: 'HEAD' })).ok;
+async function voixNette(id, p, avance, signal) {
+  if (await existe(id, NETTE)) return (await lireVoix(id, NETTE, avance)).son;
+  const { son } = await lireVoix(id, p.camera, x => avance?.(0.15 * x)), y = await soigner('voix', { son }, x => avance?.(0.15 + 0.8 * x), signal); await deposer(id, NETTE, enWav(y)); return y;
+}
+export const lirePistes = async id => { try { const r = await fetch(url(id, VISAGES)), d = r.ok && await r.json(); return d?.v === 1 ? d.pistes : null; } catch { return null; } };
+export async function trouverVisages(id, p, avance, signal) { const pistes = await soigner('visages', { adresse: new URL(url(id, p.camera), location.href).href }, avance, signal); await deposer(id, VISAGES, new TextEncoder().encode(JSON.stringify({ v: 1, pistes }))); return pistes; }
+/// L'image du visage, les passants cachés. t : en secondes de la prise
+export const cacher = (v, p, pistes, t) => v && p.flou?.actif && pistes ? flouter(v, zones(pistes, p.flou, t)) : v;
+
 /// La prise prête à monter : la voix, et les moments où l'on parle
-export async function preparer(id, p, avance) { const { son } = await lireVoix(id, p.camera, avance), db = S.energie(son, SR), act = S.voixActive(db); p.paroles = S.paroles(act, db); if (!p.paroles.length) p.silences = false; return { son, db, act }; }
+export async function preparer(id, p, avance, signal) { const son = p.nette ? await voixNette(id, p, avance, signal) : (await lireVoix(id, p.camera, avance)).son, db = S.energie(son, SR), act = S.voixActive(db); p.paroles = S.paroles(act, db); if (!p.paroles.length) p.silences = false; return { son, db, act }; }
 export async function lireVoix(id, nom, avance) { const v = await ouvrirVideo(url(id, nom)); try { return await lireSon(v, avance); } finally { v.input.dispose(); } }
 export const pourWhisper = son => reechantillonner(son, SR, 16000);
 
@@ -106,7 +125,7 @@ async function lecteur(id, nom) {
 
 /// extrait : { de, long } en secondes de la vidéo montée, pour une petite vidéo légère qui montre un style, rendue sans rien écrire sur le disque
 export async function exporter({ id, projet: p, style, son, act, nom = 'final.mp4', avance, arret, extrait }) {
-  const mt = monter(p, style), images = await lireImages(id, p), ech = extrait ? 0.45 : 1, W = TAILLE[p.format][0] * ech, H = TAILLE[p.format][1] * ech; if (mt.duree < 0.5) throw new Error('Il ne reste rien à exporter.');
+  const mt = monter(p, style), images = await lireImages(id, p), pistes = p.flou?.actif && p.visage ? await lirePistes(id) : null, ech = extrait ? 0.45 : 1, W = TAILLE[p.format][0] * ech, H = TAILLE[p.format][1] * ech; if (mt.duree < 0.5) throw new Error('Il ne reste rien à exporter.'); if (p.flou?.actif && p.visage && !pistes) throw new Error('Les visages à flouter sont introuvables. Dans Cadre, éteins puis rallume « Flouter les passants ».'); // jamais une vidéo sans le flou demandé
   let cam, ecr, f, out, fini;
   try {
     cam = p.visage ? await lecteur(id, p.camera) : null; ecr = await lecteur(id, p.ecran);
@@ -124,7 +143,7 @@ export async function exporter({ id, projet: p, style, son, act, nom = 'final.mp
       if (arret?.aborted) throw new Arret();
       const [c, e] = await Promise.all([ic?.next(), ie?.next()]);
       if (c?.value) { sc?.close(); sc = c.value; } if (e?.value) { se?.close(); se = e.value; }
-      image(ctx, p, mt, T[i], (i0 + i) / IPS, { visage: source(cam, sc), ecran: source(ecr, se), images });
+      image(ctx, p, mt, T[i], (i0 + i) / IPS, { visage: cacher(source(cam, sc), p, pistes, T[i]), ecran: source(ecr, se), images });
       const fa = Math.min(L.length, Math.round((i + 1) / IPS * SR) + (i === N - 1 ? SR : 0)); // le son avance avec l'image
       if (fa > pa && (i % 15 === 14 || i === N - 1)) { const d = new Float32Array((fa - pa) * 2); d.set(L.subarray(pa, fa)); d.set(R.subarray(pa, fa), fa - pa); const a = new M.AudioSample({ data: d, format: 'f32-planar', numberOfChannels: 2, sampleRate: SR, timestamp: pa / SR }); await as.add(a); a.close(); pa = fa; }
       await vs.add(i / IPS, 1 / IPS); if (i % 6 === 0) avance?.(i / N);

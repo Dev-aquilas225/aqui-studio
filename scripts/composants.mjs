@@ -3,3 +3,4 @@ import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath }
 const R = path.join(path.dirname(fileURLToPath(import.meta.url)), '..'), M = path.join(R, 'node_modules'), V = path.join(R, 'src', 'vendor'), O = 'onnxruntime-web/dist/ort-wasm-simd-threaded.asyncify';
 fs.mkdirSync(V, { recursive: true });
 for (const [n, de] of Object.entries({ 'mediabunny.mjs': 'mediabunny/dist/bundles/mediabunny.min.mjs', 'transformers.mjs': '@huggingface/transformers/dist/transformers.min.js', 'ort-wasm-simd-threaded.asyncify.mjs': O + '.mjs', 'ort-wasm-simd-threaded.asyncify.wasm': O + '.wasm' })) fs.copyFileSync(path.join(M, de), path.join(V, n));
+fs.copyFileSync(path.join(M, 'onnxruntime-web/dist/ort.webgpu.min.mjs'), path.join(R, 'src/ui/modeles/ort.mjs')); // la voix nette et les visages : même version que le moteur de vendor

@@ -6,7 +6,9 @@ if (args[0] === 'auth') { console.log(JSON.stringify({ loggedIn: true, authMetho
 let mode = 'normal'; try { mode = fs.readFileSync(path.join(path.dirname(F), 'mode.txt'), 'utf8').trim(); } catch {}
 const direct = args.includes('--include-partial-messages'); if (mode === 'ancien' && direct) { console.error("error: unknown option '--include-partial-messages'"); process.exit(1); }
 let q = ''; for await (const m of process.stdin) q += m; const d = JSON.parse(fs.readFileSync(F, 'utf8'));
-if (q.includes('Il demande ce changement')) { // une retouche : un texte en moins, un texte changé, le reste recopié
+if (/Il demande ce changement.*(bruits? de fond|flou)/s.test(q)) { // les deux outils : le montage recopié, et deux interrupteurs
+  const x = JSON.parse(JSON.parse(q).message.content.at(-1).text.split('décisions actuelles :\n')[1].split('\n\nIl demande')[0]), non = /remets/.test(q.split('Il demande')[1]); for (const k in d) delete d[k]; Object.assign(d, x, { reponse: non ? 'Je remets tout comme avant.' : 'Je lance le nettoyage de ta voix et le flou des passants.', style: {}, voix_nette: !non, flouter_passants: !non });
+} else if (q.includes('Il demande ce changement')) { // une retouche : un texte en moins, un texte changé, le reste recopié
   const a = JSON.parse(JSON.parse(q).message.content.at(-1).text.split('décisions actuelles :\n')[1].split('\n\nIl demande')[0]); a.animations.splice(3, 1); a.animations.find(x => x.type === 'mot_cle').texte = 'Tout neuf'; Object.assign(d, a, { reponse: 'Un texte en moins, un autre changé.', style: {} });
 }
 if (q.includes('Trouve celles qui décrivent un style de montage')) { // l'import : on trie, puis on traduit

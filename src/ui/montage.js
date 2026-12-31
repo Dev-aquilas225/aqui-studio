@@ -52,6 +52,7 @@ ${JSON.stringify(d.actuel)}
 
 Il demande ce changement : « ${d.demande} »
 Renvoie l'objet complet : change seulement ce qu'il demande, recopie tout le reste tel quel. S'il demande un autre aspect (couleur, taille, place des textes, sons, zooms), ajoute "style" avec seulement les réglages qui changent, parmi : ${CHOIX_STYLE}
+Deux outils du logiciel : "voix_nette" (true = enlever les bruits de fond, garder sa voix ; false = remettre le son de départ) et "flouter_passants" (true = flouter les visages de ceux qui passent derrière lui ; false = ne plus flouter). N'ajoute une de ces clés à ta réponse que si ce changement la demande ; sinon ne l'écris pas, et l'outil reste comme il est. Le logiciel fait le travail après ta réponse : dis seulement que tu le lances, sans annoncer de résultat.
 "reponse" = une phrase courte et simple qui dit ce que tu as changé, ou pourquoi ce n'est pas possible.
 
 Règles
@@ -116,7 +117,7 @@ export function corriger(mots, corrections) {
 /// Le montage actuel, dans les mots de l'IA, pour lui demander une retouche
 export const versIA = p => ({ phrases_a_couper: (p.coupes ?? []).filter(c => c.actif !== false).map(c => [c.debut, c.fin, c.raison ?? '']), plans: (p.plans ?? []).filter(x => x.actif !== false).map(x => ({ debut: x.debut, fin: x.fin, ...x.nom === 'visage' ? { disposition: 'visage' } : x.nom === 'entier' ? { ecran_entier: true } : { zoom: x.zoom } })),
   animations: (p.animations ?? []).filter(a => a.actif !== false && a.type !== 'image').map(a => a.type === 'accroche' ? { type: a.type, debut: a.debut, fin: a.fin, texte: a.texte, sous_texte: a.sous_texte } : a.etapes ? { type: a.type, fin: a.fin, etapes: a.etapes } : { type: a.type, t: a.debut, duree: +(a.fin - a.debut).toFixed(2), texte: a.texte, valeur: a.valeur, suffixe: a.suffixe, sous_texte: a.sous_texte, icone: a.icone }),
-  images: (p.animations ?? []).filter(a => a.actif !== false && a.type === 'image').map(a => ({ nom: a.titre, t: a.debut, duree: +(a.fin - a.debut).toFixed(2), cadre: a.cadre })), mots_forts: p.forts ?? [], corrections: [], moments: p.moments ?? [], carte_titre: p.carteTitre ?? null, miniature: p.miniature ?? {}, legendes: p.legendes ?? {} });
+  images: (p.animations ?? []).filter(a => a.actif !== false && a.type === 'image').map(a => ({ nom: a.titre, t: a.debut, duree: +(a.fin - a.debut).toFixed(2), cadre: a.cadre })), mots_forts: p.forts ?? [], corrections: [], moments: p.moments ?? [], carte_titre: p.carteTitre ?? null, miniature: p.miniature ?? {}, legendes: p.legendes ?? {}, voix_nette: !!p.nette, flouter_passants: !!p.flou?.actif });
 
 export function nettoyer(d, { act, duree, phrases, ecran, images = [] }) {
   const notes = [], mots = phrases.flatMap(p => p.mots), liste = x => Array.isArray(x) ? x : [];
@@ -166,5 +167,5 @@ export function nettoyer(d, { act, duree, phrases, ecran, images = [] }) {
   const ct = d.carte_titre, cl = liste(ct?.lignes).map(x => txt(x, 18)).filter(Boolean).slice(0, 3), carteTitre = cl.length ? { lignes: cl, sous: txt(ct.sous, 34), ...num(ct.t) != null ? { t: Math.min(8, Math.max(1.2, num(ct.t))) } : {} } : null;
   const m = d.miniature ?? {}, leg = {};
   for (const [k, v] of Object.entries(d.legendes ?? {})) leg[txt(k, 20)] = typeof v === 'string' ? v : [v?.titre, v?.description].filter(Boolean).join('\n\n');
-  return { coupes, plans, animations, forts, corrections, moments, carteTitre, reponse: txt(d.reponse, 240), style: d.style && typeof d.style === 'object' && !Array.isArray(d.style) ? d.style : null, miniature: { titre: liste(m.titre).map(x => txt(x, 30)).slice(0, 2), surtitre: txt(m.surtitre, 36), orange: txt(m.orange, 24), t: num(m.t) ?? 0 }, legendes: leg, doute: liste(d.doute).map(x => txt(x, 240)).filter(Boolean), notes };
+  return { coupes, plans, animations, forts, corrections, moments, carteTitre, outils: { nette: typeof d.voix_nette === 'boolean' ? d.voix_nette : null, flou: typeof d.flouter_passants === 'boolean' ? d.flouter_passants : null }, reponse: txt(d.reponse, 240), style: d.style && typeof d.style === 'object' && !Array.isArray(d.style) ? d.style : null, miniature: { titre: liste(m.titre).map(x => txt(x, 30)).slice(0, 2), surtitre: txt(m.surtitre, 36), orange: txt(m.orange, 24), t: num(m.t) ?? 0 }, legendes: leg, doute: liste(d.doute).map(x => txt(x, 240)).filter(Boolean), notes };
 }

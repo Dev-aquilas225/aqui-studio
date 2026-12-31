@@ -6,3 +6,4 @@ src/socle.json
 .env*
 *.pem
 *.log
+src/ui/modeles/ort.mjs

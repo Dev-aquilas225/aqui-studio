@@ -1,0 +1,12 @@
+// « Enlève les bruits de fond et floute ceux qui passent derrière », demandé à l'IA. AQUI_VIDEO=<fichier>, AQUI_PROJET=<projet.json déjà monté>, AQUI_REPONSE=<réponse.json>
+import fs from 'node:fs'; import path from 'node:path'; import assert from 'node:assert/strict';
+export default async ({ js, dire, photo, attendre, dodo, DOSSIER }) => {
+  const id = 'soin', d = path.join(DOSSIER, id), v = process.env.AQUI_VIDEO, nom = 'camera' + path.extname(v).toLowerCase(); fs.mkdirSync(d, { recursive: true }); fs.copyFileSync(v, path.join(d, nom), fs.constants.COPYFILE_FICLONE);
+  fs.writeFileSync(path.join(d, 'projet.json'), JSON.stringify({ ...JSON.parse(fs.readFileSync(process.env.AQUI_PROJET)), camera: nom })); await js(`await studio.regler({ ia: 'claude' }); Object.assign(aqui.E.reg, { ia: 'claude' }); await aqui.montage('${id}')`); await attendre('window.essai?.p');
+  const etat = () => js(`const p = essai.p(); return { nette: !!p.nette, flou: !!p.flou?.actif, visibles: p.flou?.visibles, animations: p.ia?.montage?.animations?.length ?? null, dit: p.ia.echanges.at(-1)?.lui }`), avant = await etat(); dire('avant', JSON.stringify(avant));
+  // une panne d'abord : la réponse le dit, et aucun réglage ne reste allumé
+  await js(`window.VraiWorker = Worker; window.Worker = class { constructor() { setTimeout(() => this.onerror({ message: 'Mémoire pleine.' }), 50); } postMessage() {} terminate() {} }; await essai.retoucher('enleve les bruits de fond et flou les visages')`); const g = await etat(); dire('panne', JSON.stringify(g)); assert.ok(!g.nette && !g.flou); assert.doesNotMatch(g.dit, /voix est nettoyée|visages? floutés?\./); assert.match(g.dit, /pas réussi à nettoyer ta voix : Mémoire pleine.*Aucun visage n'est flouté/); assert.equal(await js('return essai.videos[0].muted'), false); await js('window.Worker = VraiWorker');
+  let t = Date.now(); await js(`await essai.retoucher('enleve les bruits de fond et flou les visages de ceux qui passent derriere')`); const e = await etat(); dire('en', ((Date.now() - t) / 1000).toFixed(1), 's', JSON.stringify(e)); await dodo(500); await photo('1-reponse');
+  assert.ok(e.nette && e.flou); assert.match(e.dit, /Ta voix est nettoyée\. 4 visages floutés/); assert.ok(fs.existsSync(path.join(d, 'voix-nette.wav')) && fs.existsSync(path.join(d, 'visages.json')));
+  await js(`await essai.retoucher('remets les bruits de fond et enlève le flou')`); const f = await etat(); dire('retour', JSON.stringify(f)); assert.ok(!f.nette && !f.flou); assert.match(f.dit, /son de départ est revenu.*Plus personne/);
+};

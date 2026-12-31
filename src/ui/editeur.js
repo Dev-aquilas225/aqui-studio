@@ -1,5 +1,5 @@
 // L'écran de montage : l'aperçu, la piste, et tout ce qui se corrige.
-import * as S from './silences.js'; import * as V from './medias.js'; import { TAILLE, FONDS } from './scene.js'; import { dessinerMiniature } from './textes.js'; import { lireJson, nettoyer, corriger, versIA } from './montage.js'; import { recaler, recoller } from './mots.js'; import { motsForts } from './monteur.js';
+import * as S from './silences.js'; import * as V from './medias.js'; import { TAILLE, FONDS } from './scene.js'; import { dessinerMiniature } from './textes.js'; import { lireJson, nettoyer, corriger, versIA } from './montage.js'; import { recaler, recoller } from './mots.js'; import { combien, auDepart as visiblesAuDepart } from './visages.js'; import { motsForts } from './monteur.js';
 import { FIXES, PARLE, PAR_DEFAUT, nettoyerStyle } from './styles.js'; import { infos } from './effets.js'; import { jouerEffet, couperSons } from './apercu.js';
 import { POIDS, q, E, avis, rate, regler, ecran, auDepart, pages, aller as versPage, voile, demander, boutons, surChoix, choixIA, etatIA, dessinerMenu, leStyle, quiSuisJe, depot, recharger, auSolde } from './base.js';
 import { icone, aigle, duree, ech, el, mo, pluriel } from './outils.js'; import { direct } from './direct.js'; import { enClair } from './base.js';
@@ -11,10 +11,10 @@ const ONGLETS = [['montage', 'magie', 'Montage'], ['style', 'palette', 'Style'],
 const net = x => +x.toFixed(2);
 
 pages.monter = async id => {
-  const w = voile("L'aigle écoute"); let p, son, act, db;
+  const w = voile("L'aigle écoute"); let p, son, act, db, pistes = null;
   try {
     const { fichiers, id: _, ...x } = await studio.lire(id); p = x; ({ son, db, act } = await V.preparer(id, p, w.avance));
-    if (p.mots) p.mots = recoller(p.mots);
+    if (p.mots) p.mots = recoller(p.mots); if (p.flou?.actif) pistes = await V.lirePistes(id);
   } catch (e) { w.fin(); await versPage('accueil'); return rate(e); }
   w.fin(); E.reprendre = null;
   let mt = V.monter(p, leStyle(p)), t = 0, vivant = true, joue = false, onglet, travail, images = {}, dernier = 0; // travail : export ou IA en cours
@@ -22,26 +22,33 @@ pages.monter = async id => {
   const rond = (i, t, f) => { const b = el(`<button class="rond" aria-label="${t}" title="${t}">${icone(i)}</button>`); b.onclick = f; return b; }, ret = rond('retour', 'Retour', () => travail ? avis('Attends la fin, ou arrête-la.') : versPage('accueil')), titre = el(`<input aria-label="Titre" value="${ech(p.titre)}">`); titre.onchange = () => { p.titre = titre.value.trim() || p.titre; garder(); };
   const annuler = rond('annuler', 'Annuler', () => revenir(passe, futur)), refaire = rond('refaire', 'Refaire', () => revenir(futur, passe)); ecran([ret, titre, '<span class="libre"></span>', annuler, refaire], n); auSolde(() => { if (onglet === 'montage' && !travail) montrer('montage', true); });
   const toile = q('.scene canvas', n), ctx = toile.getContext('2d', { alpha: false }), piste = q('.piste canvas', n), px = piste.getContext('2d'), volet = q('.volet', n);
-  const film = nom => nom && Object.assign(document.createElement('video'), { src: V.url(id, nom), preload: 'auto', playsInline: true }), cam = film(p.camera), ecr = film(p.ecran), zik = new Audio(); if (ecr) ecr.muted = true; zik.loop = true;
+  const film = nom => nom && Object.assign(document.createElement('video'), { src: V.url(id, nom), preload: 'auto', playsInline: true }), cam = film(p.camera), ecr = film(p.ecran), zik = new Audio(), nette = new Audio(); nette.preload = 'auto'; if (ecr) ecr.muted = true; zik.loop = true;
   const niveauZik = () => { zik.volume = Math.min(1, 10 ** (-(p.musique?.sous ?? 17) / 20)); }, chargerZik = () => { zik.pause(); if (p.musique) { zik.src = V.urlMusique(id, p.musique); niveauZik(); if (joue) zik.play().catch(() => {}); } else zik.removeAttribute('src'); }; chargerZik();
   V.lireImages(id, p).then(r => { images = r; });
+  // la voix nettoyée remplace le son de la caméra ; elle repart avec l'image après chaque saut
+  const poserVoix = () => { cam.muted = !!p.nette; if (p.nette) { if (!nette.src) nette.src = V.url(id, V.NETTE); suivreVoix(); } else nette.pause(); }, suivreVoix = () => { if (!p.nette || cam.seeking) return; if (Math.abs(nette.currentTime - cam.currentTime) > 0.04) nette.currentTime = cam.currentTime; if (joue) nette.play().catch(() => {}); }; cam.addEventListener('seeked', suivreVoix); poserVoix();
+  const versions = { [+!!p.nette]: { son, db, act, paroles: p.paroles } };
+  const accorder = async (avance, signal) => { // le son et les visages suivent toujours les réglages, même après « Annuler »
+    const k = +!!p.nette; if (!versions[k]) { const x = { ...p }, v = await V.preparer(id, x, avance, signal); versions[k] = { ...v, paroles: x.paroles }; } if (k !== +!!p.nette) return;
+    ({ son, db, act } = versions[k]); p.paroles = versions[k].paroles; if (p.duree > 900) delete versions[+!k]; if (p.flou?.actif && !pistes) pistes = await V.lirePistes(id); poserVoix(); refaireMt();
+  };
 
   // ---- garder, annuler, refaire
   let mem; const ecrire = () => { clearTimeout(mem); mem = null; const { paroles, ...x } = p; return studio.garder(id, x); }, garder = () => { clearTimeout(mem); mem = setTimeout(() => ecrire().catch(rate), 400); };
   const photo = () => { const { paroles, curseur, mots, ia, legendes, titre, ...x } = p; return { texte: JSON.stringify(x), mots }; }, pareil = (a, b) => a.texte === b.texte && a.mots === b.mots;
   let passe = [], futur = [], ici = photo(), mp; const lumieres = () => { annuler.disabled = !passe.length; refaire.disabled = !futur.length; }; lumieres();
   const memoriser = () => { clearTimeout(mp); mp = null; const f = photo(); if (pareil(f, ici)) return; passe.push(ici); if (passe.length > 80) passe.shift(); ici = f; futur.length = 0; lumieres(); };
-  const revenir = (de, vers) => { if (travail) return; if (mp) memoriser(); if (!de.length) return; vers.push(ici); ici = de.pop(); for (const k of Object.keys(p)) if (!['paroles', 'curseur', 'ia', 'legendes', 'titre'].includes(k)) delete p[k]; Object.assign(p, JSON.parse(ici.texte), ici.mots ? { mots: ici.mots } : {}); refaireMt(); chargerZik(); garder(); lumieres(); montrer(onglet, true); };
+  const revenir = (de, vers) => { if (travail) return; if (mp) memoriser(); if (!de.length) return; vers.push(ici); ici = de.pop(); for (const k of Object.keys(p)) if (!['paroles', 'curseur', 'ia', 'legendes', 'titre'].includes(k)) delete p[k]; Object.assign(p, JSON.parse(ici.texte), ici.mots ? { mots: ici.mots } : {}); refaireMt(); accorder().catch(rate); chargerZik(); garder(); lumieres(); montrer(onglet, true); };
   let ondes; const refaireMt = () => { mt = V.monter(p, leStyle(p)); ondes = null; }, change = () => { refaireMt(); garder(); clearTimeout(mp); mp = setTimeout(function plusTard() { if (E.dicte) mp = setTimeout(plusTard, 350); else memoriser(); }, 350); }; // une dictée : un seul pas en arrière
   const taire = () => jouer(false); addEventListener('dictee', taire);
 
   // ---- lire
-  const aller = x => { t = Math.max(0, Math.min(p.duree - 0.05, x)); dernier = S.versMontage(t, mt.g); cam.currentTime = t; if (ecr) ecr.currentTime = Math.max(0, t - (p.decalage ?? 0)); };
-  const jouer = x => { if (travail && x !== false) return; joue = x ?? !joue; if (joue) { if (S.versMontage(t, mt.g) > mt.duree - 0.1) aller(mt.g[0]?.[0] ?? 0); dernier = S.versMontage(t, mt.g) - 0.05; cam.play().catch(rate); ecr?.play().catch(() => {}); if (p.musique) zik.play().catch(() => {}); } else { cam.pause(); ecr?.pause(); zik.pause(); couperSons(); } q('.jouer', n).innerHTML = icone(joue ? 'pause' : 'lecture'); q('.jouer', n).setAttribute('aria-label', joue ? 'Pause' : 'Lire'); };
+  const aller = x => { t = Math.max(0, Math.min(p.duree - 0.05, x)); dernier = S.versMontage(t, mt.g); nette.pause(); cam.currentTime = t; if (ecr) ecr.currentTime = Math.max(0, t - (p.decalage ?? 0)); };
+  const jouer = x => { if (travail && x !== false) return; joue = x ?? !joue; if (joue) { if (S.versMontage(t, mt.g) > mt.duree - 0.1) aller(mt.g[0]?.[0] ?? 0); dernier = S.versMontage(t, mt.g) - 0.05; cam.play().catch(rate); suivreVoix(); ecr?.play().catch(() => {}); if (p.musique) zik.play().catch(() => {}); } else { cam.pause(); nette.pause(); ecr?.pause(); zik.pause(); couperSons(); } q('.jouer', n).innerHTML = icone(joue ? 'pause' : 'lecture'); q('.jouer', n).setAttribute('aria-label', joue ? 'Pause' : 'Lire'); };
   q('.jouer', n).onclick = () => jouer();
   const touche = e => { if (travail) return; const saisie = e.target.closest?.('input:not([type=checkbox],[type=range]),textarea,select,dialog'); if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z' && !saisie) { e.preventDefault(); e.shiftKey ? revenir(futur, passe) : revenir(passe, futur); } else if (e.code === 'Space' && !saisie && !e.target.closest?.('button,input')) { e.preventDefault(); jouer(); } else if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && !saisie && !e.target.closest?.('input,[role=tab]')) aller(t + (e.key === 'ArrowLeft' ? -1 : 1)); }; addEventListener('keydown', touche);
   let elan = null, eclats = []; const regarder = (x, s = 0) => { if (x == null) { elan = null; return; } aller(x); elan = s ? { de: t, t0: performance.now(), s } : null; }; // pendant que l'IA monte : aller voir un endroit, et laisser son texte s'animer
-  auDepart(() => { vivant = false; removeEventListener('keydown', touche); removeEventListener('dictee', taire); couperSons(); for (const v of [cam, ecr, zik]) if (v) { v.pause(); v.removeAttribute('src'); v.load(); } if (mem) ecrire().catch(rate); });
+  auDepart(() => { vivant = false; removeEventListener('keydown', touche); removeEventListener('dictee', taire); couperSons(); for (const v of [cam, ecr, zik, nette]) if (v) { v.pause(); v.removeAttribute('src'); v.load(); } if (mem) ecrire().catch(rate); });
 
   // ---- la piste : la voix, ce que l'aigle a mangé, les plans et les textes
   const vuePiste = () => {
@@ -63,11 +70,12 @@ pages.monter = async id => {
     if (joue && !cam.seeking) {
       t = cam.currentTime; const i = mt.g.findIndex(([, b]) => t < b - 0.02);
       if (i < 0 || cam.ended) jouer(false); else if (t < mt.g[i][0] - 0.06) { const d = dernier; aller(mt.g[i][0]); dernier = d; }
-      else if (ecr && !ecr.seeking && Math.abs(ecr.currentTime - (t - (p.decalage ?? 0))) > 0.12) ecr.currentTime = Math.max(0, t - (p.decalage ?? 0));
+      else if (p.nette && !nette.seeking) { const d = nette.currentTime - cam.currentTime; if (Math.abs(d) > 0.2) nette.currentTime = cam.currentTime; else nette.playbackRate = Math.abs(d) > 0.012 ? 1 - Math.max(-0.08, Math.min(0.08, d * 2)) : 1; } // un petit retard se rattrape en allant un peu plus vite, sans saut
+      if (joue && ecr && !ecr.seeking && Math.abs(ecr.currentTime - (t - (p.decalage ?? 0))) > 0.12) ecr.currentTime = Math.max(0, t - (p.decalage ?? 0));
     }
     const m = S.versMontage(t, mt.g); if (joue && m > dernier) { for (const s of mt.sons) { const d = s.t - infos(s.nom).avance; if (d > dernier && d <= m) jouerEffet(s.nom, s.vol); } dernier = m; }
     const [W, H] = TAILLE[p.format], k = 0.6; if (toile.width !== W * k || toile.height !== H * k) { toile.width = W * k; toile.height = H * k; } ctx.setTransform(k, 0, 0, k, 0, 0);
-    V.image(ctx, p, mt, t, m, { visage: p.visage ? src(cam) : null, ecran: src(ecr), images }); vuePiste(); q('.piste time', n).textContent = `${duree(m)} / ${duree(mt.duree)}`;
+    V.image(ctx, p, mt, t, m, { visage: p.visage ? V.cacher(src(cam), p, pistes, t) : null, ecran: src(ecr), images }); vuePiste(); q('.piste time', n).textContent = `${duree(m)} / ${duree(mt.duree)}`;
   })();
 
   // ---- petites pièces des volets
@@ -93,7 +101,7 @@ pages.monter = async id => {
       if (d.doute?.length) volet.append(el(`<details class="bloc" ${d.vu ? '' : 'open'}><summary>À vérifier</summary>${d.doute.map(x => `<p>${ech(x)}</p>`).join('')}</details>`)); d.vu = true;
       const f = el('<div class="echanges"></div>'); for (const x of d.echanges ?? []) f.append(el(`<p class="moi">${ech(x.moi)}</p>`), el(`<p class="lui">${ech(x.lui)}</p>`)); volet.append(f);
       const z = el(`<form class="demande"><textarea rows="3" maxlength="500" aria-label="Ce que tu veux changer" placeholder="Dis ce que tu veux changer"></textarea><button class="rond" aria-label="Envoyer">${icone('envoyer')}</button></form>`), a = q('textarea', z), envoyer = () => { const x = a.value.trim(); if (x) retoucher(x).catch(e => { rate(e); a.value = x; }); }; z.onsubmit = e => { e.preventDefault(); envoyer(); }; a.onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); envoyer(); } }; volet.append(z);
-      if (!d.echanges?.length) { const l = el('<div class="idees"></div>'); for (const x of ['Raccourcis la vidéo', 'Plus de mots-clés', 'Textes plus gros', 'Moins de zooms']) { const b = el(`<button>${x}</button>`); b.onclick = () => { a.value = x; a.focus(); }; l.append(b); } volet.append(l); }
+      if (!d.echanges?.length) { const l = el('<div class="idees"></div>'); for (const x of ['Enlève le bruit de fond', ...(p.visage ? ['Floute les passants'] : []), 'Raccourcis la vidéo', 'Plus de mots-clés', 'Textes plus gros']) { const b = el(`<button>${x}</button>`); b.onclick = () => { a.value = x; a.focus(); }; l.append(b); } volet.append(l); }
       if (E.reg.ia === 'compte' && d.retouches != null) volet.append(el(`<p class="doux">${d.retouches > 0 ? `${pluriel(d.retouches, 'retouche')} comprise${d.retouches > 1 ? 's' : ''}` : 'Une retouche de plus compte pour 1 montage'}</p>`)); volet.append(bouton('Refaire le montage', 'magie', async () => { if (await demander('Refaire le montage ?', 'Les coupes, les textes et les plans seront remplacés. Tu pourras annuler.', 'Refaire')) await monterIA(); }));
     },
     style() {
@@ -130,7 +138,9 @@ pages.monter = async id => {
       volet.innerHTML = `<div id="fo">${boutons(['v', 'h'], { v: 'Vertical', h: 'Horizontal' }, FORMATS, p.format)}</div>${p.ecran && p.visage ? `<div id="di">${boutons(['bulle', 'cote', 'visage', 'ecran'], NOMS, MISES, p.disposition)}</div>` : ''}<div class="ligne"><span>Fond</span><div class="fonds">${Object.entries(FONDS).map(([k, c]) => `<button data-k="${k}" aria-label="${k}" aria-pressed="${k === p.fond}" style="background:${c}"></button>`).join('')}</div></div>${p.visage ? `<div class="ligne"><label for="zo">Zoom visage</label><input type="range" id="zo" min="1" max="2" step="0.01" value="${p.zoomVisage ?? 1}"></div><div class="ligne"><label for="dx">Gauche, droite</label><input type="range" id="dx" min="-0.3" max="0.3" step="0.01" value="${p.dx ?? 0}"></div><div class="ligne"><label for="mi">Miroir</label><input class="inter" type="checkbox" id="mi" ${p.miroir ? 'checked' : ''}></div>` : ''}<div class="ligne"><label for="ma">Signature</label><input class="saisie" data-tape id="ma" maxlength="28" placeholder="@toi" value="${ech(p.marque)}"></div>`;
       surChoix(q('#fo', volet), k => { p.format = k; regler({ format: k }); change(); }); if (q('#di', volet)) surChoix(q('#di', volet), k => { p.disposition = k; regler({ disposition: k }); change(); }); surChoix(q('.fonds', volet), k => { p.fond = k; regler({ fond: k }); change(); });
       if (p.visage) { q('#zo', volet).oninput = e => { p.zoomVisage = +e.target.value; change(); }; q('#dx', volet).oninput = e => { p.dx = +e.target.value; change(); }; q('#mi', volet).onchange = e => { p.miroir = e.target.checked; change(); }; } q('#ma', volet).oninput = e => { p.marque = e.target.value; regler({ marque: p.marque }); change(); };
-      if (!p.visage) return; const alterne = leStyle(p).alterne > 1, un = x => () => { poserPlan({ debut: net(t), fin: net(Math.min(p.duree, t + 3)), ...x }); montrer('cadre', true); }, TYPE = x => x.nom === 'visage' ? 'Visage en grand' : x.nom ? 'Écran entier' : 'Zoom';
+      if (!p.visage) return; const f = el(`<div class="ligne"><label for="fp">Flouter les passants</label><input class="inter" type="checkbox" id="fp" ${p.flou?.actif ? 'checked' : ''}></div>`); q('input', f).onchange = async e => { const oui = e.target.checked; try { if (oui) { const n = await soin("L'aigle cherche les visages", cacherPassants); if (n != null) avis(n ? BILAN(n) : 'Je ne vois personne derrière toi.', 6); } else { p.flou = { ...p.flou, actif: false }; change(); } } catch (x) { rate(x); } if (onglet === 'cadre') montrer('cadre', true); }; volet.append(f);
+      if (p.flou?.actif && pistes?.length) { const z = el('<div class="visages" role="group" aria-label="Qui reste visible"></div>'); for (const x of pistes) { if (!x.img) continue; const vu = p.flou.visibles.includes(x.id), b = el(`<button class="${vu ? '' : 'flou'}" aria-pressed="${vu}" title="${vu ? 'Visible' : 'Flouté'}, vu à ${duree(x.pts[0][0])}"><span><img alt="" src="${ech(x.img)}"></span><small>${vu ? 'Visible' : 'Flouté'}</small></button>`); b.onclick = () => { p.flou = { ...p.flou, visibles: vu ? p.flou.visibles.filter(i => i !== x.id) : [...p.flou.visibles, x.id] }; const m = x.pts[x.pts.length >> 1][0]; if (S.dans(m, mt.g)) aller(m); change(); montrer('cadre', true); }; z.append(b); } volet.append(z, el('<p class="doux">Touche un visage pour le flouter ou le montrer. Regarde ta vidéo avant de la publier.</p>')); }
+      const alterne = leStyle(p).alterne > 1, un = x => () => { poserPlan({ debut: net(t), fin: net(Math.min(p.duree, t + 3)), ...x }); montrer('cadre', true); }, TYPE = x => x.nom === 'visage' ? 'Visage en grand' : x.nom ? 'Écran entier' : 'Zoom';
       volet.append(el('<h2>Plans</h2>'), rang(...(p.ecran ? [bouton('Visage', 'personne', un({ nom: 'visage' })), bouton('Écran', 'ecran', un({ nom: 'entier' }))] : []), ...(alterne ? [] : [bouton('Zoom', 'loupe', un({ zoom: 1.3 }))]))); if (alterne) volet.append(el('<p class="doux">Ce style alterne déjà les plans serrés et larges.</p>'));
       for (const x of p.plans ?? []) { if (!x.nom && alterne) continue; const y = el(`<div class="anim"><button class="heure">${duree(x.debut)}</button><span class="libre">${TYPE(x)}</span><input type="number" min="1" max="600" step="0.5" aria-label="Durée en secondes" value="${net(x.fin - x.debut)}"><small>s</small><button class="rond" aria-label="Supprimer">${icone('corbeille')}</button></div>`); q('.heure', y).onclick = () => aller(x.debut + 0.5); q('input', y).onchange = e => { const suite = p.plans[p.plans.indexOf(x) + 1]?.debut ?? p.duree; x.fin = net(Math.min(suite, x.debut + Math.max(1, +e.target.value || 1))); change(); montrer('cadre', true); }; q('.rond', y).onclick = () => { p.plans = p.plans.filter(z => z !== x); change(); montrer('cadre', true); }; volet.append(y); }
     },
@@ -138,6 +148,7 @@ pages.monter = async id => {
       E.musiques = await studio.musiques(); if (onglet !== 'son') return; const z = el('<div class="liste-styles" role="group" aria-label="Musique"></div>'), ligne = (t, i, on, f) => { const b = el(`<button aria-pressed="${on}">${icone(i)}<span><b>${ech(t)}</b></span></button>`); b.onclick = () => { f(); chargerZik(); change(); montrer('son', true); }; z.append(b); }, m = p.musique;
       ligne('Sans musique', 'rien', !m, () => { delete p.musique; }); if (m && !m.commune) ligne(m.titre, 'note', true, () => {}); for (const x of E.musiques) ligne(x.titre, 'note', m?.commune && m.nom === x.nom, () => { p.musique = { nom: x.nom, titre: x.titre, sous: m?.sous ?? 17, commune: true }; });
       const ajouter = async f => { const x = await studio.ajouterMusique(f); if (!x) return; p.musique = { ...x, sous: m?.sous ?? 17, commune: true }; chargerZik(); change(); montrer('son', true); }, plus = bouton('Ajouter une musique', 'plus', () => ajouter());
+      const vn = el(`<div class="ligne"><label for="vn">Enlever les bruits de fond</label><input class="inter" type="checkbox" id="vn" ${p.nette ? 'checked' : ''}></div>`); q('input', vn).onchange = async e => { const oui = e.target.checked; try { if (oui) { if (await soin("L'aigle nettoie ta voix", nettoyerVoix)) avis('Ta voix est nettoyée. Écoute.'); } else { p.nette = false; await accorder(); change(); } } catch (x) { rate(x); } if (onglet === 'son') montrer('son', true); }; volet.append(el('<h2>Voix</h2>'), vn);
       volet.append(el('<h2>Musique</h2>'), z, plus); if (m) { const v = el(`<div class="ligne"><label for="vz">Volume</label><input type="range" id="vz" min="6" max="30" step="0.5" value="${36 - (m.sous ?? 17)}"></div>`); q('input', v).oninput = e => { m.sous = 36 - e.target.value; niveauZik(); change(); }; volet.append(v); }
       const f = el(`<div class="ligne"><label for="ve">Effets sonores</label><input type="range" id="ve" min="0" max="1.6" step="0.05" value="${p.effets ?? 1}"></div>`); q('input', f).oninput = e => { p.effets = +e.target.value; change(); }; q('input', f).onchange = () => { const s = mt.sons[0]; if (s) jouerEffet(s.nom, s.vol); }; volet.append(f, el(`<p class="doux">${mt.sons.length ? `${pluriel(mt.sons.length, 'effet')} dans cette vidéo` : 'Ce style ne pose pas de sons ici.'}</p>`));
     },
@@ -155,11 +166,24 @@ pages.monter = async id => {
   depot(q('.scene', n), f => travail ? avis('Attends la fin.') : (/\.(mp3|m4a|wav)$/i.test(f) ? studio.ajouterMusique(f).then(x => { p.musique = { ...x, sous: 17, commune: true }; chargerZik(); change(); montrer('son'); }) : ajouterImage(f)).catch(rate));
   const prevenir = (titre, texte = p.titre) => studio.prevenir({ titre, texte }).catch(() => {}); // seulement si l'app n'est pas devant
   let arrete = false; const occupe = async (nom, texte, f, ouvrir = voile) => {
-    if (travail) return avis("Une chose à la fois : l'aigle travaille."); travail = nom; arrete = false; jouer(false); let w; try { w = ouvrir(texte); return await f(w); } catch (e) { if (arrete) { avis("Arrêté. Rien n'a changé."); return; } if (nom !== 'ecoute') prevenir(nom === 'export' ? "La vidéo n'est pas finie" : "Le montage s'est arrêté", enClair(e)); throw e; } finally { w?.fin(); travail = null; }
+    if (travail) return avis("Une chose à la fois : l'aigle travaille."); travail = nom; arrete = false; jouer(false); let w; try { w = ouvrir(texte); return await f(w); } catch (e) { if (arrete) { avis("Arrêté. Rien n'a changé."); return; } if (nom !== 'ecoute' && nom !== 'soin') prevenir(nom === 'export' ? "La vidéo n'est pas finie" : "Le montage s'est arrêté", enClair(e)); throw e; } finally { w?.fin(); travail = null; }
   };
   /// L'IA travaille sans cacher l'éditeur. On range d'abord ce qui attend d'être gardé : l'aperçu en direct ne doit entrer ni dans le fichier, ni dans « Annuler ».
   const enDirect = (texte, retouche, f) => occupe('ia', texte, f, t => direct({ n, p, mt: () => mt, refaire: refaireMt, regarder, eclat: g => eclats.push({ ...g, t0: performance.now() }) }, t, { retouche, arreter: E.reg.ia === 'compte' ? undefined : () => { arrete = true; studio.arreterIA(); } }));
   const demanderIA = async (w, l, demande) => { if (arrete) throw new Error('Arrêté.'); if (mem) await ecrire(); if (mp) memoriser(); w.lire(l, contexte(l)).catch(console.error); const r = await demande(); if (arrete) throw new Error('Arrêté.'); await w.conclure(r.texte); return r; };
+
+  // ---- la voix nette et les passants : les mêmes gestes pour les boutons et pour l'IA
+  const BILAN = n => `${n > 1 ? `${n} visages floutés` : 'Un visage flouté'}. Regarde ta vidéo avant de la publier.`;
+  async function nettoyerVoix(avance, signal) { const avant = p.nette; p.nette = true; try { await accorder(avance, signal); if (!p.paroles.length) throw new Error("Je n'entends pas de voix dans cette vidéo."); } catch (e) { p.nette = avant; await accorder(); throw e; } change(); return true; }
+  async function cacherPassants(avance, signal) { pistes = await V.lirePistes(id) ?? await V.trouverVisages(id, p, avance, signal); p.flou = { actif: true, visibles: p.flou?.visibles ?? visiblesAuDepart(pistes) }; change(); if ((await studio.lire(id)).fichiers.includes('miniature.jpg')) await miniature(); return combien(pistes, p.flou); }
+  const soin = (texte, f) => occupe('soin', texte, async w => { const a = new AbortController(), b = el('<button class="gros calme">Arrêter</button>'); b.onclick = () => a.abort(); q('.attente', w.v).append(b); try { return await f(w.avance, a.signal); } catch (e) { if (e instanceof V.Arret) { avis("Arrêté. Rien n'a changé."); return null; } throw e; } });
+  /// Ce que l'IA a demandé d'allumer ou d'éteindre. Rend une phrase vraie : ce qui a été fait, pas ce qui était promis.
+  async function outiller(w, { nette: v, flou: f }) {
+    const l = [], essayer = async (texte, rate, faire) => { w.dire(texte); w.avance(0); try { l.push(await faire()); } catch (e) { console.error(e); l.push(`${rate} : ${enClair(e)}`); } };
+    if (v != null && v !== !!p.nette) v ? await essayer('Il nettoie ta voix', "Je n'ai pas réussi à nettoyer ta voix", async () => { await nettoyerVoix(w.avance); return 'Ta voix est nettoyée.'; }) : await essayer('Il remet le son', "Je n'ai pas réussi à remettre le son", async () => { p.nette = false; await accorder(); change(); return 'Le son de départ est revenu.'; });
+    if (p.visage && f != null && f !== !!p.flou?.actif) f ? await essayer('Il cherche les visages', "Aucun visage n'est flouté", async () => { const n = await cacherPassants(w.avance); return n ? BILAN(n) : 'Je ne vois personne derrière toi.'; }) : await essayer('Il enlève le flou', "Je n'ai pas réussi à enlever le flou", async () => { p.flou = { ...p.flou, actif: false }; change(); return 'Plus personne n\'est flouté.'; });
+    return l.join(' ');
+  }
 
   // ---- écouter, puis décider
   async function ecouter(w) {
@@ -181,7 +205,7 @@ pages.monter = async id => {
     const placees = new Set(s.animations.filter(a => a.type === 'image').map(a => a.nom)), gardees = (p.animations ?? []).filter(a => a.type === 'image' && !placees.has(a.nom) && !demande); // une image posée à la main reste
     Object.assign(p, { coupes: s.coupes, plans: s.plans, animations: [...s.animations, ...gardees], forts: s.forts, moments: s.moments, mots: corriger(demande ? p.mots : p.mots.map(({ fort, ...m }) => m), s.corrections) }); if (s.carteTitre) p.carteTitre = s.carteTitre; if (Object.keys(s.legendes).length) p.legendes = s.legendes; if (s.miniature.titre.some(Boolean)) p.miniature = s.miniature;
     if (demande && s.style && Object.keys(s.style).length) { const a = leStyle(p), x = s.style; p.styleLocal = nettoyerStyle({ ...a, ...x, nom: a.nom, phrase: a.phrase, couleurs: { ...a.couleurs, ...x.couleurs }, sons: { ...a.sons, ...x.sons }, image: { ...a.image, ...x.image } }, 'local'); }
-    if (r.reste != null) { E.compteur = { ...E.compteur, montages: r.reste }; dessinerMenu(); } if (!demande) p.ia = { doute: s.doute, dollars: r.dollars, echanges: [] }; else (p.ia.echanges ??= []).push({ moi: demande, lui: s.reponse || "C'est fait." }); if (r.montage) { p.ia.montage = r.montage; p.ia.retouches = r.retouches; } change();
+    if (r.reste != null) { E.compteur = { ...E.compteur, montages: r.reste }; dessinerMenu(); } if (!demande) p.ia = { doute: s.doute, dollars: r.dollars, echanges: [] }; else (p.ia.echanges ??= []).push({ moi: demande, lui: s.reponse || "C'est fait." }); if (r.montage) { p.ia.montage = r.montage; p.ia.retouches = r.retouches; } change(); return s;
   }
   const patience = async (w, de, f) => { let x = de; w.avance(x); const tic = setInterval(() => w.avance(x += (0.95 - x) * 0.03), 1000); try { return await f(); } finally { clearInterval(tic); } };
   async function monterIA() {
@@ -198,11 +222,11 @@ pages.monter = async id => {
   }
   async function retoucher(demande) {
     if (!etatIA().ok && !(E.reg.ia === 'compte' && p.ia?.retouches > 0)) return versPage(etatIA().page); const avant = JSON.stringify(p.miniature);
-    const fait = await enDirect('Il corrige', true, async w => { await ecouter(w); const l = phrases(), donnees = { ...commun(l, 0), actuel: versIA(p), demande }; appliquer(await demanderIA(w, l, () => patience(w, 0.1, () => studio.decider({ moyen: E.reg.ia, tache: 'retouche', images: [], montage: p.ia?.montage, donnees }))), l, demande); if (JSON.stringify(p.miniature) !== avant) await miniature(); await ecrire(); return true; });
-    if (fait) { montrer('montage'); avis('C\'est changé. La flèche en haut annule.'); prevenir('Ta retouche est prête'); }
+    const fait = await enDirect('Il corrige', true, async w => { await ecouter(w); const l = phrases(), donnees = { ...commun(l, 0), actuel: versIA(p), demande }; const s = appliquer(await demanderIA(w, l, () => patience(w, 0.1, () => studio.decider({ moyen: E.reg.ia, tache: 'retouche', images: [], montage: p.ia?.montage, donnees }))), l, demande), fait = await outiller(w, s.outils); if (fait) { const x = p.ia.echanges.at(-1); x.lui = `${x.lui} ${fait}`; change(); } if (JSON.stringify(p.miniature) !== avant) await miniature(); await ecrire(); return true; });
+    if (fait) { montrer('montage'); q('.demande', volet)?.scrollIntoView({ block: 'nearest' }); avis('C\'est changé. La flèche en haut annule.'); prevenir('Ta retouche est prête'); }
   }
   async function miniature() {
-    const m = p.miniature ?? { titre: [p.titre], surtitre: '', orange: '', t: (mt.g[0]?.[0] ?? 0) + 1 }, i = await V.imageA(id, p.visage ? p.camera : p.ecran, m.t); if (!i) return;
+    const m = p.miniature ?? { titre: [p.titre], surtitre: '', orange: '', t: (mt.g[0]?.[0] ?? 0) + 1 }, i = V.cacher(await V.imageA(id, p.visage ? p.camera : p.ecran, m.t), p.visage ? p : {}, pistes, m.t); if (!i) return;
     const [W, H] = TAILLE[p.format], c = new OffscreenCanvas(W, H); dessinerMiniature(c.getContext('2d'), W, H, i, m); await V.ecrireImage(id, 'miniature.jpg', c);
   }
   async function sortir() {
@@ -212,5 +236,5 @@ pages.monter = async id => {
     });
     if (fini) { avis('Ta vidéo est prête.'); prevenir('Ta vidéo est prête'); studio.montrer(id, 'final.mp4'); } montrer('sortie');
   }
-  if (window.essai) window.essai = { p: () => p, mt: () => mt, aller, jouer, montrer, monterIA, retoucher, transcrire, sortir, change, annuler: () => revenir(passe, futur), refaire: () => revenir(futur, passe), miniature, ajouterImage, temps: () => t, videos: [cam, ecr], exporter: x => V.exporter({ id, projet: p, style: leStyle(p), son, act, ...x }), id };
+  if (window.essai) window.essai = { p: () => p, mt: () => mt, aller, jouer, montrer, monterIA, retoucher, transcrire, sortir, change, nettoyerVoix, cacherPassants, outiller, pistes: () => pistes, voix: () => ({ nette, son, act }), annuler: () => revenir(passe, futur), refaire: () => revenir(futur, passe), miniature, ajouterImage, temps: () => t, videos: [cam, ecr], exporter: x => V.exporter({ id, projet: p, style: leStyle(p), son, act, ...x }), id };
 };
