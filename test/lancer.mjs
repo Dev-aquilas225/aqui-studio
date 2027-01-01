@@ -6,7 +6,7 @@ for (const nom of aFaire) {
   if (!/^[\w-]+$/.test(nom) || !fs.existsSync(path.join(R, 'test', nom + '.js'))) { console.error(`Pas d'essai « ${nom} » dans test/`); process.exit(1); }
   const dossier = fs.mkdtempSync(path.join(os.tmpdir(), 'aqui-essai-')); console.log(`\n${nom} (${dossier})`);
   const code = await new Promise(fini => {
-    const p = spawn(electron, ['.'], { cwd: R, stdio: 'inherit', env: { ...process.env, AQUI_ESSAI: dossier, AQUI_SCENARIO: nom, AQUI_CLAUDE: process.env.AQUI_CLAUDE ?? path.join(R, 'test', 'faux-claude.mjs') } });
+    const p = spawn(electron, ['.', ...(process.env.AQUI_OPTIONS ?? '').split(' ').filter(Boolean)], { cwd: R, stdio: 'inherit', env: { ...process.env, AQUI_ESSAI: dossier, AQUI_SCENARIO: nom, AQUI_CLAUDE: process.env.AQUI_CLAUDE ?? path.join(R, 'test', 'faux-claude.mjs') } });
     const trop = setTimeout(() => { console.error('Trop long : arrêté après 3 minutes.'); p.kill(); }, 180000); p.on('error', e => { console.error(e.message); clearTimeout(trop); fini(1); }); p.on('exit', c => { clearTimeout(trop); fini(c ?? 1); });
   });
   if (code) { console.error(`${nom} : raté. Une image de l'écran est dans ${dossier}`); rates.push(nom); }
