@@ -8,7 +8,9 @@ const page = q('#page'), haut = q('#haut'), menu = q('#menu'); let ranger = () =
 export const POIDS = 300e6; // le modèle d'écoute
 export const auDepart = f => { ranger = f; }; // f() range l'écran qu'on quitte
 
-export const avis = (t, s = 4) => { const a = q('#avis'); if (q('dialog[open]') && a.parentElement !== q('dialog[open]')) q('dialog[open]').append(a); else if (!q('dialog[open]')) document.body.append(a); a.textContent = t; a.classList.add('la'); clearTimeout(avis.m); avis.m = setTimeout(() => a.classList.remove('la'), s * 1000); };
+/// Le message en bas : toujours le même élément, même si la fenêtre où il s'affichait a été refermée ou remplacée
+const boite = q('#avis'); document.addEventListener('close', e => { if (e.target.contains(boite) && !e.target.open) document.body.append(boite); }, true);
+export const avis = (t, s = 4) => { const a = boite; if (q('dialog[open]') && a.parentElement !== q('dialog[open]')) q('dialog[open]').append(a); else if (!q('dialog[open]')) document.body.append(a); a.textContent = t; a.classList.add('la'); clearTimeout(avis.m); avis.m = setTimeout(() => a.classList.remove('la'), s * 1000); };
 export const enClair = e => String(e?.message ?? e).replace(/^Error invoking remote method '[^']*': (Error: )?/, '');
 export const rate = e => { console.error(e); avis(enClair(e), 8); };
 export const regler = x => { Object.assign(E.reg, x); return studio.regler(x); };
@@ -80,7 +82,7 @@ export const retour = f => { const b = el(`<button class="rond" aria-label="Reto
 let ne = 0; export const nouvelId = () => 'style-' + (ne = Math.max(Date.now(), ne + 1)).toString(36); // deux styles nés ensemble gardent chacun le leur
 export const enregistrer = async s => { const f = FIXES.find(x => x.phrase === s.phrase); if (f) s = { ...s, phrase: `Ta version de ${f.nom}.` }; await studio.garderStyle(s); E.perso = [...E.perso.filter(x => x.id !== s.id), s]; };
 export const voile = t => { const v = el(`<div class="voile"><div class="attente">${aigle()}<b>${ech(t)}</b><div class="jauge"><i></i></div></div></div>`); document.body.append(v); return { v, avance: x => { q('.jauge i', v).style.width = Math.min(100, x * 100) + '%'; }, dire: t => { q('b', v).textContent = t; }, fin: () => v.remove() }; };
-export const dialogue = html => { const d = q('#dialogue'); d.onclose = null; if (d.open) d.close(); d.returnValue = ''; d.innerHTML = html; d.showModal(); return d; };
+export const dialogue = html => { const d = q('#dialogue'); d.onclose = null; if (d.open) d.close(); d.returnValue = ''; if (d.contains(boite)) document.body.append(boite); d.innerHTML = html; d.showModal(); return d; };
 export const demander = (titre, texte, oui, non = 'Annuler') => new Promise(r => { const d = dialogue(`<form method="dialog"><h2>${ech(titre)}</h2><p>${ech(texte)}</p><div class="droite"><button class="gros calme" value="non">${ech(non)}</button><button class="gros" value="oui">${ech(oui)}</button></div></form>`); d.onclose = () => { if (d.open) return; /* la fermeture de la fenêtre d'avant peut arriver en retard */ r(d.returnValue === 'oui'); d.returnValue = ''; }; });
 export const boutons = (l, noms, dessins, choisi) => `<div class="choix" role="group">${l.map(k => `<button data-k="${k}" aria-pressed="${k === choisi}">${dessins ? `<svg class="m" viewBox="0 0 26 26" fill="none" stroke="currentColor" stroke-width="2">${dessins[k]}</svg>` : ''}${noms[k]}</button>`).join('')}</div>`;
 export const surChoix = (n, f) => n.addEventListener('click', e => { const b = e.target.closest('button[data-k]'); if (!b) return; for (const x of n.querySelectorAll('button[data-k]')) x.setAttribute('aria-pressed', x === b); f(b.dataset.k); });
