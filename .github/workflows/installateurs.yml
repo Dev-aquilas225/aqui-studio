@@ -4,7 +4,7 @@ on: [workflow_dispatch]
 permissions: { contents: read }
 jobs:
   fabriquer:
-    strategy: { fail-fast: false, matrix: { include: [{ os: windows-latest, cible: --win --x64 }, { os: macos-latest, cible: --mac --arm64 --x64 }] } }
+    strategy: { fail-fast: false, matrix: { include: [{ os: windows-latest, cible: --win --x64 }, { os: macos-latest, cible: --mac --arm64 --x64 }, { os: ubuntu-latest, cible: --linux deb --x64 }] } }
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v5
