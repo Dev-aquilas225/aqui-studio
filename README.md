@@ -24,6 +24,7 @@ Windows et Mac. Gratuit, sans filigrane. Un compte Google n'est demandé que pou
 
 - **Windows :** https://studio.aquidev.com/telecharger/windows
 - **Mac (puce M1 ou plus) :** https://studio.aquidev.com/telecharger/mac
+- **Linux (Ubuntu/Debian x64) :** paquet `.deb` construit avec `npm run linux`.
 
 Les installateurs ne sont pas encore signés, donc l'ordinateur prévient la première fois.
 
@@ -59,6 +60,7 @@ L'app s'ouvre dans son propre dossier, sans toucher à tes vraies vidéos.
 ```bash
 npm run mac
 npm run windows
+npm run linux
 ```
 
 ## Envoyer une mise à jour

@@ -5,7 +5,9 @@
   "description": "Filme ton écran et ton visage, coupe les silences, monte avec ton IA.",
   "author": "Aquilas Dev",
   "license": "AGPL-3.0-only",
-  "engines": { "node": ">=22" },
+  "engines": {
+    "node": ">=22"
+  },
   "private": true,
   "type": "module",
   "main": "src/depart.js",
@@ -21,7 +23,8 @@
     "mac": "npm run composants && electron-builder --mac --arm64",
     "windows": "npm run composants && electron-builder --win --x64",
     "cle-maj": "node scripts/publier.mjs cle",
-    "publier": "npm run composants && node scripts/publier.mjs"
+    "publier": "npm run composants && node scripts/publier.mjs",
+    "linux": "npm run composants && electron-builder --linux deb --x64"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.25.0"
@@ -32,5 +35,6 @@
     "mediabunny": "^1.66.8",
     "@huggingface/transformers": "^4.4.0",
     "onnxruntime-web": "1.31.1"
-  }
+  },
+  "homepage": "https://studio.aquidev.com"
 }

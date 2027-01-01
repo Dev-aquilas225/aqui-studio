@@ -27,3 +27,14 @@ win:
   artifactName: Aqui-Studio-${version}-windows-${arch}.${ext}
 nsis: { oneClick: true, perMachine: false, deleteAppDataOnUninstall: false, installerLanguages: [fr_FR], language: "1036" }
 publish: null
+
+linux:
+  target: [deb]
+  category: AudioVideo
+  artifactName: Aqui-Studio-${version}-linux-${arch}.${ext}
+  executableName: aqui-studio
+  maintainer: Aquilas Dev
+  synopsis: Montage vidéo assisté par IA
+  description: Application de montage vidéo avec enregistrement d’écran et outils IA.
+deb:
+  depends: [libgtk-3-0, libnotify4, libnss3, libxss1, libxtst6, xdg-utils, libatspi2.0-0, libuuid1, libsecret-1-0]
