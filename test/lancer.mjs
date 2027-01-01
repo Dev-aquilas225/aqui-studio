@@ -1,4 +1,4 @@
-// Lance un essai dans la vraie app, fenêtre cachée, dans un dossier neuf : npm run essai -- pages
+// Lance un essai dans la vraie app, dans un dossier neuf, fenêtre cachée sur Mac (Windows et Linux la montrent, sinon elle ne se dessine presque plus) : npm run essai -- pages
 // Ni ta caméra, ni ton micro, ni ton compte Claude ne servent : un faux Claude répond à la place (test/faux-claude.mjs).
 import { spawn } from 'node:child_process'; import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import electron from 'electron';
 const R = path.resolve(import.meta.dirname, '..'), SEULS = ['prise', 'pages', 'banque', 'bienvenue', 'confirmer', 'entete', 'editer', 'menu', 'aide'], noms = process.argv.slice(2), aFaire = noms.length ? noms : SEULS, rates = [];
