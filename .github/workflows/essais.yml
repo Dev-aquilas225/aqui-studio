@@ -30,4 +30,4 @@ jobs:
         run: npm run verifier
       - name: La vraie app
         if: ${{ !cancelled() }}
-        run: npm run essai -- vitesse
+        run: npm run essai -- vitesse editer prise
