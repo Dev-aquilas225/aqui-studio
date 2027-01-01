@@ -1,7 +1,7 @@
 # À chaque proposition : la logique, puis la vraie app, sur un vrai Windows, un vrai Mac et un vrai Linux. Rien n'est publié.
 name: Essais
 on:
-  push: { branches: [main, linux] }
+  push: { branches: [main] }
   pull_request:
 permissions: { contents: read }
 concurrency: { group: "essais-${{ github.ref }}", cancel-in-progress: true }

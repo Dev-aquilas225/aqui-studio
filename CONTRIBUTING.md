@@ -43,7 +43,7 @@ npm run essai
 
 5. Propose ton changement et coche la case de l'[accord](ACCORD.md).
 
-Windows et Mac sont essayés tout seuls à chaque proposition. Ensuite Aquilas regarde et décide. S'il refuse, il dit pourquoi.
+Windows, Mac et Linux sont essayés tout seuls à chaque proposition. Ensuite Aquilas regarde et décide. S'il refuse, il dit pourquoi.
 
 ## Les essais
 

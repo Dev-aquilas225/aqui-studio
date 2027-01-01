@@ -1,4 +1,4 @@
-# Prend les fichiers du site, comme n'importe qui, les installe sur un Windows et un Mac neufs, et ouvre l'app. À lancer à la main.
+# Prend les fichiers du site, comme n'importe qui, les installe sur un Windows, un Mac et un Ubuntu neufs, et ouvre l'app. À lancer à la main.
 name: Fichiers du site
 on: [workflow_dispatch]
 permissions: {}
@@ -34,3 +34,16 @@ jobs:
         run: hdiutil attach -nobrowse -quiet -mountpoint "$PWD/disque" aqui.dmg; cp -R "disque/Aqui Studio.app" . ; hdiutil detach -quiet disque; codesign --verify --deep --strict "Aqui Studio.app"
       - name: Ouvrir et vérifier
         run: '"Aqui Studio.app/Contents/MacOS/Aqui Studio" --verifier'
+  linux:
+    name: Linux
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Télécharger
+        run: curl -fsSL --retry 3 -o aqui.deb https://studio.aquidev.com/telecharger/linux; ls -l aqui.deb
+      - name: Installer
+        run: command -v xvfb-run || (sudo apt-get update -q && sudo apt-get install -yq xvfb); sudo apt-get install -yq ./aqui.deb
+      - name: Ouvrir et vérifier
+        run: timeout 90 xvfb-run -a aqui-studio --verifier
+      - name: Désinstaller
+        run: sudo apt-get remove -yq aqui-studio; if command -v aqui-studio; then echo "Il reste des fichiers."; exit 1; else echo "Rien ne reste."; fi

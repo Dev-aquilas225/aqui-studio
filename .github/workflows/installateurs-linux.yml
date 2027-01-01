@@ -1,7 +1,6 @@
 # Fabrique les installateurs Linux, puis les ouvre sur un Ubuntu neuf, réglé comme chez les gens. Rien n'est publié.
 name: Installateurs Linux
 on:
-  push: { branches: [linux] }
   workflow_dispatch:
 permissions: { contents: read }
 jobs:

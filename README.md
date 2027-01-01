@@ -2,7 +2,7 @@
 
 Filme ton écran et ton visage. L'aigle mange tes silences. Ton IA fait le montage.
 
-Windows et Mac. Gratuit, sans filigrane. Un compte Google n'est demandé que pour partager. Tes vidéos restent sur ton ordinateur.
+Windows, Mac et Linux (en essai). Gratuit, sans filigrane. Un compte Google n'est demandé que pour partager. Tes vidéos restent sur ton ordinateur.
 
 ## Ce que fait la version 0.3
 
@@ -24,11 +24,14 @@ Windows et Mac. Gratuit, sans filigrane. Un compte Google n'est demandé que pou
 
 - **Windows :** https://studio.aquidev.com/telecharger/windows
 - **Mac (puce M1 ou plus) :** https://studio.aquidev.com/telecharger/mac
+- **Linux, en essai (Ubuntu, Debian, Mint) :** https://studio.aquidev.com/telecharger/linux
+- **Autres Linux, en essai :** l'AppImage de la [dernière version](https://github.com/Dev-aquilas225/aqui-studio/releases/latest)
 
 Les installateurs ne sont pas encore signés, donc l'ordinateur prévient la première fois.
 
 - **Windows :** « Informations complémentaires », puis « Exécuter quand même ».
 - **Mac :** Réglages Système, Confidentialité et sécurité, « Ouvrir quand même ». Ensuite, autorise la caméra, le micro et l'enregistrement de l'écran.
+- **Linux :** essayé tout seul sur Ubuntu 22.04 et 24.04, avec une fausse caméra. Tu filmes pour de vrai ? [Dis-nous ce qui bloque](https://github.com/Dev-aquilas225/aqui-studio/issues/new/choose).
 
 Un doute sur ton ordinateur ? L'app se vérifie sans rien montrer et écrit ce qu'il sait faire :
 
@@ -59,7 +62,10 @@ L'app s'ouvre dans son propre dossier, sans toucher à tes vraies vidéos.
 ```bash
 npm run mac
 npm run windows
+npm run linux
 ```
+
+Ceux de Linux se fabriquent et s'ouvrent aussi sur GitHub : Actions, « Installateurs Linux ».
 
 ## Envoyer une mise à jour
 
