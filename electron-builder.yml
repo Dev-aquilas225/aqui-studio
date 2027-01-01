@@ -27,6 +27,7 @@ win:
   artifactName: Aqui-Studio-${version}-windows-${arch}.${ext}
 linux:
   target: [deb, AppImage]
+  executableName: aqui-studio
   category: AudioVideo
   maintainer: Aquilas Dev <167107495+Dev-aquilas225@users.noreply.github.com>
   synopsis: Filme, coupe les silences, monte ta vidéo

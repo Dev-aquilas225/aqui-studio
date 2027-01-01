@@ -7,3 +7,4 @@ src/socle.json
 *.pem
 *.log
 src/ui/modeles/ort.mjs
+src/ui/modeles/aac.mjs

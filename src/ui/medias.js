@@ -6,6 +6,8 @@ import { dessinerTextes, dessinerMarque, dessinerEclat } from './textes.js';
 import { monter } from './monteur.js';
 import { effetAu } from './effets.js'; import { charger } from './banque.js';
 import { flouter, zones } from './visages.js';
+/// Le son des vidéos sort en AAC, lu partout. Windows et Mac savent l'écrire ; ailleurs (Linux), on prend l'encodeur de l'app, une seule fois
+let renfort; export const ecritAac = async o => await M.canEncodeAudio('aac', o) || await (renfort ??= import('./modeles/aac.mjs').then(x => x.registerAacEncoder(), e => console.error('encodeur AAC :', e.message))).then(() => M.canEncodeAudio('aac', o));
 
 export const SR = 48000, IPS = 30;
 export const url = (id, nom) => nom[0] === '/' ? nom : `/videos/${id}/${nom}`; // « /… » : un fichier de l'app
@@ -138,7 +140,7 @@ export async function exporter({ id, projet: p, style, son, act, nom = 'final.mp
     const i0 = extrait ? Math.round(Math.max(0, Math.min(extrait.de, mt.duree - 1)) * IPS) : 0, N = Math.min(Math.floor(mt.duree * IPS) - i0, extrait ? Math.round(extrait.long * IPS) : Infinity);
     if (extrait) { const a = Math.round(i0 / IPS * SR), n = Math.round(N / IPS * SR), F = 0.25 * SR; [L, R] = (L === R ? [L] : [L, R]).map(x => { const y = x.slice(a, a + n); for (let i = 0; i < F && i < y.length; i++) y[y.length - 1 - i] *= i / F; return y; }); R ??= L; }
     f = extrait ? { cible: new M.BufferTarget() } : await versFichier(id, 'prise-' + nom); out = new M.Output({ format: new M.Mp4OutputFormat({ fastStart: extrait ? 'in-memory' : false }), target: f.cible });
-    const toile = new OffscreenCanvas(W, H), ctx = toile.getContext('2d', { alpha: false }), aac = await M.canEncodeAudio('aac', { numberOfChannels: 2, sampleRate: SR, bitrate: 192000 });
+    const toile = new OffscreenCanvas(W, H), ctx = toile.getContext('2d', { alpha: false }), aac = await ecritAac({ numberOfChannels: 2, sampleRate: SR, bitrate: 192000 });
     const vs = new M.CanvasSource(toile, { codec: 'avc', bitrate: extrait ? 1.2e6 : 12e6, keyFrameInterval: 2, latencyMode: 'quality' }), as = new M.AudioSampleSource({ codec: aac ? 'aac' : 'opus', bitrate: extrait ? 96000 : 192000 }); ctx.scale(ech, ech);
     out.addVideoTrack(vs, { frameRate: IPS }); out.addAudioTrack(as); await out.start();
     const T = Float64Array.from({ length: N }, (_, i) => S.versPrise((i0 + i) / IPS, mt.g));
@@ -165,7 +167,7 @@ export async function extraire(adresse, { de, long, sons }) {
     if (sons) await semer(x, sons);
     else if (await v.audio?.canDecode()) { const sr = await v.audio.getSampleRate(), y = new Float32Array(Math.ceil(N / IPS * sr)); for await (const { buffer: b, timestamp } of new M.AudioBufferSink(v.audio).buffers(de, de + N / IPS)) { const p = Math.round((timestamp - de) * sr); for (let c = 0; c < b.numberOfChannels; c++) { const d = b.getChannelData(c); for (let i = Math.max(0, -p); i < d.length && p + i < y.length; i++) y[p + i] += d[i] / b.numberOfChannels; } } x.set((await reechantillonner(y, sr, SR)).subarray(0, n)); }
     for (let i = 0; i < n; i++) x[i] = Math.max(-0.95, Math.min(0.95, x[i])) * Math.min(1, (n - i) / F);
-    const cible = new M.BufferTarget(), toile = new OffscreenCanvas(W, H), ctx = toile.getContext('2d', { alpha: false }), aac = await M.canEncodeAudio('aac', { numberOfChannels: 1, sampleRate: SR, bitrate: 96000 }); out = new M.Output({ format: new M.Mp4OutputFormat({ fastStart: 'in-memory' }), target: cible });
+    const cible = new M.BufferTarget(), toile = new OffscreenCanvas(W, H), ctx = toile.getContext('2d', { alpha: false }), aac = await ecritAac({ numberOfChannels: 1, sampleRate: SR, bitrate: 96000 }); out = new M.Output({ format: new M.Mp4OutputFormat({ fastStart: 'in-memory' }), target: cible });
     const vs = new M.CanvasSource(toile, { codec: 'avc', bitrate: 1.2e6, keyFrameInterval: 2, latencyMode: 'quality' }), as = new M.AudioSampleSource({ codec: aac ? 'aac' : 'opus', bitrate: 96000 }); out.addVideoTrack(vs, { frameRate: IPS }); out.addAudioTrack(as); await out.start(); let i = 0, pa = 0;
     for await (const y of new M.VideoSampleSink(v.video).samplesAtTimestamps(Array.from({ length: N }, (_, i) => t0 + de + i / IPS))) {
       if (y) { s?.close(); s = y; } s?.draw(ctx, 0, 0, W, H); const fa = i === N - 1 ? n : Math.round((i + 1) / IPS * SR); if (i % 15 === 14 || i === N - 1) { const a = new M.AudioSample({ data: x.slice(pa, fa), format: 'f32-planar', numberOfChannels: 1, sampleRate: SR, timestamp: pa / SR }); await as.add(a); a.close(); pa = fa; } await vs.add(i++ / IPS, 1 / IPS);
