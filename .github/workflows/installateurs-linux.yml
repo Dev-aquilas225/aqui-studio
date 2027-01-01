@@ -1,0 +1,42 @@
+# Fabrique les installateurs Linux, puis les ouvre sur un Ubuntu neuf, réglé comme chez les gens. Rien n'est publié.
+name: Installateurs Linux
+on:
+  push: { branches: [linux] }
+  workflow_dispatch:
+permissions: { contents: read }
+jobs:
+  fabriquer:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@v5
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - run: npm run composants
+      - run: npx electron-builder --linux --x64 --publish never
+      - run: ls -la dist/*.deb dist/*.AppImage && sha256sum dist/*.deb dist/*.AppImage
+      - uses: actions/upload-artifact@v5
+        with: { name: installateurs-linux, path: "dist/Aqui-Studio-*-linux-*", retention-days: 7, if-no-files-found: error }
+  ouvrir:
+    needs: fabriquer
+    strategy: { fail-fast: false, matrix: { os: [ubuntu-24.04, ubuntu-22.04] } }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/download-artifact@v6
+        with: { name: installateurs-linux }
+      - run: command -v xvfb-run || (sudo apt-get update -q && sudo apt-get install -yq xvfb)
+      - name: Le .deb s'installe et s'ouvre
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -yq ./Aqui-Studio-*-linux-*.deb
+          dpkg -s aqui-studio | grep -E "^(Package|Version|Depends|Installed-Size)"
+          cat /usr/share/applications/aqui-studio.desktop
+          timeout 90 xvfb-run -a aqui-studio --verifier
+      - name: L'AppImage s'ouvre
+        if: ${{ !cancelled() }}
+        run: |
+          chmod +x Aqui-Studio-*.AppImage
+          timeout 90 xvfb-run -a ./Aqui-Studio-*.AppImage --appimage-extract-and-run --verifier

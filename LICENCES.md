@@ -2,8 +2,9 @@
 
 | Composant | Rôle | Licence |
 |---|---|---|
-| Electron | l'app Windows et Mac | MIT |
+| Electron | l'app Windows, Mac et Linux | MIT |
 | Mediabunny | lire et fabriquer les vidéos | MPL-2.0 |
+| Encodeur AAC de Mediabunny, avec FFmpeg (libavcodec) | le son des vidéos, sur Linux | MPL-2.0 et LGPL-2.1 |
 | Transformers.js, Hugging Face | faire tourner l'écoute | Apache-2.0 |
 | ONNX Runtime Web, Microsoft | calculs de l'écoute | MIT |
 | Whisper small, OpenAI | l'écoute, téléchargée par l'utilisateur | MIT |

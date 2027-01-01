@@ -25,5 +25,12 @@ dmg: { title: Aqui Studio, backgroundColor: "#1c1b1a", iconSize: 110, contents: 
 win:
   target: nsis
   artifactName: Aqui-Studio-${version}-windows-${arch}.${ext}
+linux:
+  target: [deb, AppImage]
+  executableName: aqui-studio
+  category: AudioVideo
+  maintainer: Aquilas Dev <167107495+Dev-aquilas225@users.noreply.github.com>
+  synopsis: Filme, coupe les silences, monte ta vidéo
+  artifactName: Aqui-Studio-${version}-linux-${arch}.${ext}
 nsis: { oneClick: true, perMachine: false, deleteAppDataOnUninstall: false, installerLanguages: [fr_FR], language: "1036" }
 publish: null
