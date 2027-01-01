@@ -49,7 +49,7 @@ Windows et Mac sont essayés tout seuls à chaque proposition. Ensuite Aquilas r
 
 - `npm test` vérifie la logique, sans ouvrir l'app.
 - `npm run essai` ouvre la vraie app, fenêtre cachée, avec une fausse caméra et un faux Claude. Un seul à la fois : `npm run essai -- pages`.
-- Marchent tout de suite : `prise`, `pages`, `bienvenue`, `confirmer`. Les autres demandent une vidéo ou le serveur, qui n'est pas dans ce projet.
+- Marchent tout de suite : `prise`, `pages`, `banque`, `bienvenue`, `confirmer`, `entete`. Les autres demandent une vidéo ou le serveur, qui n'est pas dans ce projet.
 - `npm run verifier` dit ce que ton ordinateur sait faire.
 
 ## La manière de la maison
