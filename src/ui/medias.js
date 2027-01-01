@@ -80,13 +80,16 @@ export const pourWhisper = son => reechantillonner(son, SR, 16000);
 
 // ---- une image, la même à l'aperçu et dans la vidéo
 export { monter } from './monteur.js';
-export function image(ctx, p, mt, t, m, { ecran, visage, images }) {
-  const [W, H] = TAILLE[p.format], s = mt.style, mise = miseA(m, p.format, mt.defaut, mt.plans, mt.abs), mo = mt.moments.find(x => m >= x.debut && m < x.fin), q = m - (mt.coupes.findLast(c => c <= m) ?? -9);
+/// boites : un tableau où noter la place de chaque chose, pour l'attraper à la souris
+export function image(ctx, p, mt, t, m, { ecran, visage, images, boites }) {
+  if (boites) boites.base = ctx.getTransform().inverse(); const lieux = p.places?.[p.format];
+  const [W, H] = TAILLE[p.format], s = mt.style, mise = miseA(m, p.format, mt.defaut, mt.plans, mt.abs, p.cadres?.[p.format]), mo = mt.moments.find(x => m >= x.debut && m < x.fin), q = m - (mt.coupes.findLast(c => c <= m) ?? -9);
   mise.zoom *= mt.cadre(m) * (s.coupes === 'zoom' && q < 0.3 ? 1 + 0.09 * (1 - q / 0.3) ** 2 : 1); const vue = { zoomVisage: p.zoomVisage ?? 1, dx: p.dx ?? 0, miroir: p.miroir, foyer: s.textes === 'geant' || s.position === 'haut' ? null : 0.62 };
   const filtre = mo?.type === 'noir_blanc' ? 'grayscale(1) contrast(1.16) brightness(.92)' : s.image.contraste !== 1 || s.image.saturation !== 1 ? `contrast(${s.image.contraste}) saturate(${s.image.saturation})` : null;
   if (mo?.type === 'papier') dessinerPapier(ctx, W, H, visage, m - mo.debut, vue); else dessiner(ctx, W, H, mise, { fond: p.fond, ecran, visage, centre: mt.centre(t), filtre, ...vue });
+  if (boites && mo?.type !== 'papier') for (const [genre, v, vu] of [['ecran', ecran, mise.eo], ['visage', visage, mise.vo]]) if (v && vu > 0.5) { const [x, y, w, h] = mise[genre]; boites.push({ genre, x, y, w, h }); }
   if (s.coupes === 'flash' && q < 0.3) dessinerEclat(ctx, W, H, q, s.couleurs.accent);
-  dessinerTextes(ctx, W, H, m, mt, { debout: visage?.w < visage?.h, images }); dessinerMarque(ctx, W, H, p.marque, mo?.type === 'papier');
+  dessinerTextes(ctx, W, H, m, mt, { debout: visage?.w < visage?.h, images, lieux, boites }); dessinerMarque(ctx, W, H, p.marque, mo?.type === 'papier', lieux?.marque, boites);
 }
 
 // ---- le son : voix remontée au bon niveau, coupes sans clic, musique dessous

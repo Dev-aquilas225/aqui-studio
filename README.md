@@ -110,6 +110,8 @@ Lire un lien demande [yt-dlp](https://github.com/yt-dlp/yt-dlp), un outil libre 
 | `src/ui/etude.js` | mesurer une vidéo pour en tirer un style |
 | `src/trouver.js`, `src/ui/importer.js` | retrouver ses styles et ses vidéos finies, puis les reprendre |
 | `src/ui/app.js`, `pages.js`, `editeur.js` | l'interface |
+| `src/ui/edition.js`, `manier.js`, `ligne.js`, `places.js` | « Éditer » : prendre les éléments à la main, sur l'image et sur la piste |
+| `src/ui/galerie.js` | la fenêtre pour choisir son style |
 | `src/service.js` | parler au serveur |
 
 Essais : `npm test`, puis `npm run essai`.

@@ -1,0 +1,23 @@
+// Choisir son style dans une vidéo : une fenêtre où on voit chaque style bouger, en exemple ou sur sa propre vidéo. Un clic le prend.
+import { q, E, avis, rate, dialogue, nouvelId, enregistrer, aller, enClair } from './base.js'; import { icone, aigle, ech, el } from './outils.js'; import { FIXES, nettoyerStyle } from './styles.js';
+import { vitrine, petitFilm, couperSons } from './apercu.js'; import { lirePublics, recent } from './pages.js'; import { new_ } from './sons.js';
+
+/// actuel : le style de la vidéo. prendre(style) : ce que fait un clic. local : un style changé pour cette vidéo, avec garder() pour le ranger. maVideo() : rend { carte(style) → toile, fermer() }, ou rien
+export async function galerie({ actuel, prendre, garder, maVideo, large }) {
+  E.films = new Set(await studio.films());
+  const d = dialogue(`<div class="galerie"><div class="tete-galerie"><h2>Choisis ton style</h2>${maVideo ? '<div class="choix" role="group" aria-label="Ce qu\'on voit"><button data-v="exemples" aria-pressed="true">Exemples</button><button data-v="moi" aria-pressed="false">Sur ma vidéo</button></div>' : ''}<span class="libre"></span><button class="gros petit calme ajouter-style">${icone('plus')}Ajouter un style</button><button class="rond" aria-label="Fermer">${icone('croix')}</button></div><div class="styles"></div></div>`), z = q('.styles', d), cartes = []; let moi = null, vivant = true;
+  const ranger = () => { d.onclose = null; vivant = false; d.classList.remove('geante'); couperSons(); moi?.fermer(); moi = null; }; d.classList.add('geante'); d.onclose = ranger; q('.tete-galerie .rond', d).onclick = () => d.close(); d.onclick = e => { if (e.target === d) d.close(); };
+  const montrer = c => { const v = moi ? { toile: moi.carte(c.s) } : c.film ? petitFilm(c.film) : c.attend ? { toile: el(`<span class="charge">${aigle()}</span>`) } : vitrine(c.s); q('.toile', c.n).replaceChildren(v.toile); const b = q('.entendre', c.n); b.hidden = !v.ecouter; b.onclick = e => { e.stopPropagation(); v.ecouter(); }; };
+  const carte = (s, neuf, choisir = () => prendre(s), x = {}) => {
+    const on = !garder && s.id === actuel, n = el(`<div class="style ${on ? 'choisi' : ''}" data-id="${ech(s.id)}"><button class="prendre-style" aria-pressed="${on}"><span class="toile"></span><b>${ech(s.nom)}</b>${s.auteur && s.perso ? `<small class="par">par ${ech(s.auteur)}</small>` : ''}<small>${ech(s.phrase)}</small></button><button class="rond entendre" aria-label="Écouter ${ech(s.nom)}">${icone('son')}</button>${neuf ? new_ : on ? `<span class="actuel">${icone('ok')}Maintenant</span>` : ''}</div>`), c = { s, n, ...x };
+    q('.prendre-style', n).onclick = async () => { try { const y = choisir(); ranger(); d.close(); await y; } catch (e) { rate(e); } }; cartes.push(c); z.append(n); montrer(c); return c;
+  };
+  if (garder) { const b = el(`<div class="bandeau">${icone('palette')}<b>Tu as changé ce style pour cette vidéo</b><button class="gros petit">Le garder</button></div>`); q('button', b).onclick = () => garder().then(() => { ranger(); d.close(); }).catch(rate); z.append(b); }
+  const perso = [...E.perso].reverse(); if (perso.length) z.append(el('<h3>Les tiens</h3>')); for (const s of perso) carte(s, recent(s)); if (perso.length) z.append(el('<h3>Aqui Studio</h3>')); for (const s of FIXES) carte(s);
+  q('.ajouter-style', d).onclick = () => { ranger(); d.close(); aller('ajouter'); };
+  for (const b of d.querySelectorAll('[data-v]')) b.onclick = () => { if (b.getAttribute('aria-pressed') === 'true') return; for (const x of d.querySelectorAll('[data-v]')) x.setAttribute('aria-pressed', x === b); couperSons(); moi?.fermer(); moi = b.dataset.v === 'moi' ? maVideo() : null; z.classList.toggle('large', !!moi && large); cartes.forEach(montrer); };
+  q('.choisi', z)?.scrollIntoView({ block: 'nearest' });
+  // ceux que les autres ont partagés, sans faire attendre
+  let r; try { r = await lirePublics(); } catch (e) { console.warn('communauté :', enClair(e)); return; } const l = vivant && r.ouvert ? r.styles.filter(x => !E.perso.some(p => p.modele === x.id)) : []; if (!l.length) return; z.append(el('<h3>La communauté</h3>'));
+  for (const x of l) { const s = nettoyerStyle({ ...x.style, auteur: x.auteur }, x.id), c = carte(s, x.neuf, async () => { const m = nettoyerStyle({ ...s, modele: x.id }, nouvelId()); await enregistrer(m); avis(`« ${m.nom} » est dans tes styles.`); return prendre(m); }, { attend: true }); studio.filmPublic(x.id, x.film).then(nom => { c.film = `/films/${nom}.mp4`; c.attend = false; if (vivant && !moi) montrer(c); }, () => { c.attend = false; if (vivant && !moi) montrer(c); }); }
+}

@@ -1,6 +1,6 @@
 // L'IA monte sous tes yeux : l'éditeur reste ouvert, et chaque décision s'y pose au moment où elle l'écrit.
 // Ce qu'on voit ici est un aperçu. Le vrai montage vient toujours de la réponse entière, relue par montage.js.
-import { q } from './base.js'; import { icone, aigle, ech, el, duree } from './outils.js';
+import { q } from './base.js'; import { garderMain } from './places.js'; import { icone, aigle, ech, el, duree } from './outils.js';
 import { nettoyer } from './montage.js'; import { PARLE } from './styles.js'; import { lireEnCours, gestes, actuels, retraits, etat } from './gestes.js';
 
 const CHAMPS = ['coupes', 'plans', 'animations', 'bruits', 'forts', 'moments', 'mots', 'carteTitre', 'miniature'];
@@ -37,7 +37,8 @@ export function direct(ed, titre, { retouche = false, arreter } = {}) {
     }
   }
   const suivre = texte => {
-    const r = ctx && lireEnCours(texte); if (!r) return; let x; try { x = nettoyer(r.d, ctx); } catch { return; } if (retouche && !x.bruits) x.bruits = base.bruits ?? null; s = x; parties = r.fini;
+    const r = ctx && lireEnCours(texte); if (!r) return; let x; try { x = nettoyer(r.d, ctx); } catch { return; } if (retouche) Object.assign(x, garderMain(base, x, r.d)); // ce qui a été fait à la main ne bouge pas, même en direct
+    if (retouche && !x.bruits) x.bruits = base.bruits ?? null; s = x; parties = r.fini;
     const l = gestes(x, r.fini).filter(g => !g.cle.startsWith('forts') || PARLE.includes(ed.mt().style.textes)), neufs = l.filter(g => !vus.has(g.cle)); if (retouche && fini) neufs.unshift(...retraits(actuels(base), l)); for (const g of neufs) vus.add(g.cle); file.push(...neufs);
     if (file.length) { tour++; boucle ??= derouler(); reveil(); }
   };

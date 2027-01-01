@@ -44,10 +44,10 @@ export function fusion(l, ecart = 0.02) {
 }
 
 // ce qui reste à l'image : la voix, un peu d'air autour, moins les phrases enlevées
-export function garder(par, duree, { marge = 0.08, joindre = 0.09, retire = [], silences = true } = {}) {
+export function garder(par, duree, { marge = 0.08, joindre = 0.09, retire = [], remis = [], silences = true } = {}) { // remis : des silences qu'on a voulu garder
   const base = silences ? fusion(par.map(([a, b]) => [Math.max(0, a - marge), Math.min(duree, b + marge)]), joindre) : [[0, duree]];
   if (silences && base.length) base.at(-1)[1] = Math.min(duree, base.at(-1)[1] + 0.3);
-  return moins(base, retire).map(([a, b]) => [+a.toFixed(3), +b.toFixed(3)]);
+  return moins(remis.length ? fusion([...base, ...remis], 0.001) : base, retire).map(([a, b]) => [+a.toFixed(3), +b.toFixed(3)]);
 }
 
 export const dureeDe = g => g.reduce((s, [a, b]) => s + b - a, 0);

@@ -13,6 +13,8 @@ export const enClair = e => String(e?.message ?? e).replace(/^Error invoking rem
 export const rate = e => { console.error(e); avis(enClair(e), 8); };
 export const regler = x => { Object.assign(E.reg, x); return studio.regler(x); };
 /// Ce que l'IA sait de la personne : son nom, ses sujets, son activité
+/// Une nouveauté porte « New » jusqu'à ce qu'on s'en serve, une seule fois
+export const neuf = k => E.reg.decouvert?.[k] ? '' : '<span class="new">New</span>', decouvrir = k => E.reg.decouvert?.[k] ? null : regler({ decouvert: { ...E.reg.decouvert, [k]: true } });
 export const quiSuisJe = () => [E.reg.auteur && `Je m'appelle ${E.reg.auteur}.`, E.reg.sujets?.length && `Je parle de : ${E.reg.sujets.join(', ')}.`, E.reg.profil].filter(Boolean).join(' ');
 export const leStyle = p => p?.styleLocal ? nettoyerStyle(p.styleLocal, 'local') : trouverStyle(p?.style ?? E.reg.style ?? PAR_DEFAUT, E.perso);
 
@@ -45,11 +47,11 @@ export async function deRetour() {
   clearTimeout(encore); vuA = Date.now(); const avant = E.compteur?.montages ?? 0; await lireCompteur(); if (E.compteur?.montages > avant) parti = 0; else if (attend && essais++ < 6) encore = setTimeout(deRetour, 5000);
 }
 
-const MENU = [['accueil', 'maison', 'Mes vidéos'], ['styles', 'palette', 'Styles'], ['sons', 'note', 'Sons'], ['claude', 'magie', 'Mon IA'], ['profil', 'personne', 'Mon profil'], ['reglages', 'reglages', 'Réglages']];
+const MENU = [['accueil', 'maison', 'Mes vidéos'], ['styles', 'palette', 'Styles'], ['sons', 'note', 'Sons'], ['claude', 'magie', 'Mon IA'], ['profil', 'personne', 'Mon profil'], ['reglages', 'reglages', 'Réglages'], ['aide', 'livre', "Mode d'emploi"]];
 let ici;
 export function dessinerMenu(nom = ici) {
   ici = nom; dessinerHaut(); const e = etatIA(); menu.replaceChildren(el(`<div class="marque">${aigle()}<b>Aqui Studio</b></div>`));
-  for (const [k, i, t] of MENU) { const b = el(`<button ${k === nom ? 'aria-current="page"' : ''}>${icone(i)}<span>${t}</span></button>`); b.onclick = () => aller(k); menu.append(b); }
+  for (const [k, i, t] of MENU) { const b = el(`<button ${k === nom ? 'aria-current="page"' : ''}>${icone(i)}<span>${t}</span>${k === 'aide' ? neuf('aide') : ''}</button>`); b.onclick = () => { if (k === 'aide' && neuf('aide')) decouvrir('aide'); aller(k); }; menu.append(b); }
   const s = el(`<button class="etat ${e.ok ? 'ok' : 'vide'}"><i></i><span><b>${ech(e.titre)}</b><small>${ech(e.sous)}</small></span></button>`); s.onclick = () => aller(e.page); menu.append(el('<div class="libre"></div>'), ...majPrete() ? [boutonMaj()] : [], s);
 }
 export const majPrete = () => ['prete', 'complet'].includes(E.maj?.etat);

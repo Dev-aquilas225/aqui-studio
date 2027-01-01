@@ -25,18 +25,18 @@ function grand(g) { // le mot que tu as touché, sinon le mot fort, sinon le plu
   else if (l <= 5 && g.length >= 3) { if (a > 0 && lettres(g[a - 1].mot) + l <= 11) a--; else if (b < g.length && lettres(g[b].mot) + l <= 11) b++; }
   return [a, b];
 }
-/// mots : [{t, fin, mot, fort}] en temps du montage
+/// mots : [{t, fin, mot, fort, i}] en temps du montage ; i et j : du premier au dernier mot de la transcription qui a servi
 export function composer(mots, genre) {
   const L = LIMITES[genre]; if (!L || !mots.length) return [];
   const u = []; // « 150 000 » est un seul mot
-  for (const m of mots) { const x = { ...m, brut: m.mot, mot: propre(m.mot) }, d = u.at(-1); if (!x.mot) { if (d && /[.?!…,]/.test(m.mot)) d.brut += m.mot; continue; } if (d && /^\d{1,3}( \d{3})*$/.test(d.mot) && /^\d{3}\b/.test(x.mot) && x.t - d.fin < 0.4) { d.mot += ' ' + x.mot; d.fin = x.fin; d.brut = x.brut; d.fort ||= x.fort; } else u.push(x); }
+  for (const m of mots) { const x = { ...m, brut: m.mot, mot: propre(m.mot) }, d = u.at(-1); if (!x.mot) { if (d && /[.?!…,]/.test(m.mot)) d.brut += m.mot; if (d) d.j = m.i; continue; } if (d && /^\d{1,3}( \d{3})*$/.test(d.mot) && /^\d{3}\b/.test(x.mot) && x.t - d.fin < 0.4) { d.mot += ' ' + x.mot; d.fin = x.fin; d.brut = x.brut; d.fort ||= x.fort; d.j = x.i; } else u.push(x); }
   const suites = []; let s = [];
   u.forEach((m, i) => { s.push(m); const n = u[i + 1]; if (!n || n.t - m.fin > L.pause || (/[.?!…]$/.test(m.brut) && s.length > 1)) { suites.push(s); s = []; } });
   const g = suites.flatMap(r => decouper(r, L)), r = [];
   g.forEach((x, k) => {
     const suite = g[k + 1] ? g[k + 1][0].t - 0.03 : Infinity, debut = Math.max(x[0].t - 0.03, r.at(-1)?.fin ?? 0), fin = Math.max(debut + 0.4, Math.min(suite, x.at(-1).fin + L.tenue));
     let g0 = 0; for (const m of x) for (const c of m.mot) g0 = (Math.imul(g0, 31) + c.charCodeAt(0)) >>> 0;
-    r.push({ debut, fin, mots: x.map(m => ({ mot: m.mot, t: Math.max(debut, Math.min(m.t - 0.03, fin - 0.1)), fort: !!m.fort })), gros: grand(x), graine: g0 % 997 });
+    r.push({ debut, fin, mots: x.map(m => ({ mot: m.mot, t: Math.max(debut, Math.min(m.t - 0.03, fin - 0.1)), fort: !!m.fort, i: m.i, j: m.j ?? m.i })), gros: grand(x), graine: g0 % 997 });
   });
   return r;
 }

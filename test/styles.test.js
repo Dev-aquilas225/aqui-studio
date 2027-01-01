@@ -1,5 +1,5 @@
 // Chaque style sur une même prise fabriquée : rien ne dépasse, rien ne se chevauche, les sons tombent sur l'image.
-import assert from 'node:assert/strict'; import { monter } from '../src/ui/monteur.js'; import { FIXES, nettoyerStyle, trouverStyle } from '../src/ui/styles.js'; import { EFFETS, effet, infos } from '../src/ui/effets.js'; import { recaler } from '../src/ui/mots.js';
+import assert from 'node:assert/strict'; import { monter, passage } from '../src/ui/monteur.js'; import { FIXES, nettoyerStyle, trouverStyle } from '../src/ui/styles.js'; import { EFFETS, effet, infos } from '../src/ui/effets.js'; import { recaler } from '../src/ui/mots.js';
 const texte = "Franchement les gars cette astuce change tout pour vos vidéos. Vous ne cessez de nous épater avec toutes vos technologies. La 5G sans transférer coûte 150 000 francs et ça va nous permettre de payer moins cher. Abonne toi si tu veux la suite de cette histoire demain".split(' ');
 let t = 0.4; const mots = [], paroles = []; let d = t; texte.forEach((mot, i) => { mots.push({ t: +t.toFixed(2), fin: +(t + 0.26).toFixed(2), mot }); t += 0.29; if (/[.]$/.test(mot) || i % 9 === 8) { paroles.push([d, t]); t += 0.8; d = t; } }); paroles.push([d, t]);
 const base = { format: 'v', disposition: 'visage', duree: t + 0.5, visage: true, camera: 'x', paroles, mots, plans: [], forts: ['astuce', 'épater', '150 000', 'permettre', 'histoire'], miniature: { titre: ['CETTE ASTUCE', 'CHANGE TOUT'], surtitre: 'pour tes vidéos' }, animations: [{ type: 'accroche', debut: 0.2, fin: 3, texte: 'Une astuce' }, { type: 'mot_cle', debut: 3.5, fin: 5, texte: 'Astuce' }] };
@@ -9,6 +9,10 @@ for (const s of FIXES) for (const [nom, p] of [['visage', base], ['écran', { ..
   const textes = m.sons.filter(x => x.nom === s.sons.texte || infos(x.nom).secours === s.sons.texte); textes.forEach((x, i) => i && assert.notEqual(x.nom + (x.ton ?? 1), textes[i - 1].nom + (textes[i - 1].ton ?? 1), ici + ' : le même son deux fois de suite')); if (s.sons.partout) assert.ok(m.sons.length <= Math.max(3, m.duree * 0.8), ici + ' : trop de sons');
   m.sons.forEach(x => assert.ok(x.t >= 0 && x.t < m.duree && x.vol > 0 && infos(x.nom), ici + ' son')); assert.ok(m.coupes.every((c, i) => !i || c - m.coupes[i - 1] > 1.1), ici + ' coupes trop proches');
   if (nom === 'visage') console.log(s.id.padEnd(10), 'blocs', m.blocs.length, 'textes', m.anims.length, 'moments', m.moments.map(x => x.type).join('+') || '-', 'coupes', m.coupes.length, 'sons', m.sons.length, m.titre ? 'titre à ' + m.titre.debut.toFixed(1) : '');
+}
+{ // l'aperçu des styles : là où ils se distinguent, sans quitter l'endroit où on est quand il convient
+  const long = { ...base, ecran: 'e', disposition: 'bulle', duree: base.duree + 30, paroles: [...paroles, [base.duree + 1, base.duree + 29]], forts: [], animations: [] }, l = p => FIXES.map(s => monter(p, s)), toi = { ...long, plans: [{ debut: 0, fin: base.duree, nom: 'visage' }] };
+  assert.ok(passage(l(toi), 30) + 7 <= monter(toi, FIXES[0]).duree && passage(l(toi), 30) < base.duree - 4, "l'aperçu part d'un plan d'écran"); assert.equal(passage(l(base), 1), 1); assert.equal(passage(l({ ...base, duree: 4, paroles: [[0.4, 3.6]] }), 2), 0);
 }
 assert.ok(monter(base, trouverStyle('podcast')).moments.length > 0); assert.ok(monter(base, trouverStyle('annonce')).titre); assert.equal(monter({ ...base, effets: 0 }, trouverStyle('podcast')).sons.length, 0);
 for (const n of Object.keys(EFFETS)) { const x = effet(n); assert.ok(x.every(Number.isFinite) && Math.max(...x.map(Math.abs)) < 1, n); }

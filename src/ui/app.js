@@ -1,7 +1,7 @@
 // Aqui Studio, l'écran : l'accueil et l'enregistrement. Le montage est dans editeur.js, les pages du menu dans pages.js.
-import * as V from './medias.js'; import { Prise, appareils, ouvrirCamera, ouvrirEcran, finir, mesurer } from './prise.js'; import { TAILLE, mise, dessiner } from './scene.js'; import { FIXES, PAR_DEFAUT, nettoyerStyle } from './styles.js';
+import * as V from './medias.js'; import { Prise, appareils, ouvrirCamera, ouvrirEcran, finir, mesurer } from './prise.js'; import { TAILLE, mise, clef, dessiner } from './scene.js'; import { manier } from './manier.js'; import { bougerCadre } from './places.js'; import { FIXES, PAR_DEFAUT, nettoyerStyle } from './styles.js';
 import { q, E, avis, rate, regler, ecran, auDepart, pages, aller, voile, demander, boutons, surChoix, options, choixIA, etatIA, verifierClaude, lireCompteur, dessinerMenu, depot, dialogue, recharger, auSolde, deRetour } from './base.js';
-import { MISES, NOMS, FORMATS } from './editeur.js'; import './pages.js'; import './bienvenue.js'; import './dictee.js'; import { proposerImport } from './importer.js'; import { icone, aigle, duree, ech, el } from './outils.js';
+import { MISES, NOMS, FORMATS } from './editeur.js'; import './pages.js'; import './aide.js'; import './bienvenue.js'; import './dictee.js'; import { proposerImport } from './importer.js'; import { icone, aigle, duree, ech, el } from './outils.js';
 const montage = id => pages.monter(id), accueil = () => pages.accueil();
 
 // ---------------------------------------------------------------- accueil
@@ -35,15 +35,15 @@ async function recuperer(id) { const w = voile('Je récupère ta prise'); try { 
 // ---------------------------------------------------------------- enregistrer
 pages.prise = prise; async function prise() {
   const acces = await studio.acces(), c = { format: E.reg.format ?? 'v', disposition: E.reg.disposition ?? 'bulle', source: null, affichage: null };
-  const n = el(`<div class="prise"><div class="scene"><canvas></canvas></div><div class="colonne"><div class="sources"></div><div class="champ">${icone('camera')}<select id="cam" aria-label="Caméra"></select></div><div class="champ">${icone('micro')}<select id="mic" aria-label="Micro"></select></div><div class="niveau"><i></i></div><div class="champ">${icone('palette')}<select id="sty" aria-label="Style de montage">${options(Object.fromEntries([...E.perso, ...FIXES].map(x => [x.id, x.nom])), E.reg.style ?? PAR_DEFAUT)}</select></div><div id="fo"></div><div id="di"></div><button class="gros" id="go" disabled><i class="rouge" style="display:none"></i>${icone('camera')}Enregistrer</button></div></div>`);
+  const n = el(`<div class="prise"><div class="scene"><canvas></canvas></div><div class="colonne"><div class="sources"></div><div class="champ">${icone('camera')}<select id="cam" aria-label="Caméra"></select></div><div class="champ">${icone('micro')}<select id="mic" aria-label="Micro"></select></div><div class="niveau"><i></i></div><div class="champ">${icone('palette')}<select id="sty" aria-label="Style de montage">${options(Object.fromEntries([...E.perso, ...FIXES].map(x => [x.id, x.nom])), E.reg.style ?? PAR_DEFAUT)}</select></div><div id="fo"></div><div id="di"></div><button class="lien" id="rem" hidden>Remettre à sa place</button><button class="gros" id="go" disabled><i class="rouge" style="display:none"></i>${icone('camera')}Enregistrer</button></div></div>`);
   const ret = el(`<button class="rond" aria-label="Retour">${icone('retour')}</button>`); ret.onclick = () => accueil().catch(rate);
   ecran([ret, '<h1>Nouvelle vidéo</h1>'], n);
   if (!acces.camera || !acces.micro) { avis("L'ordinateur bloque la caméra ou le micro. J'ouvre ses réglages.", 7); studio.reglagesSysteme(acces.camera ? 'micro' : 'camera'); }
   const toile = q('canvas', n), ctx = toile.getContext('2d'), vid = Object.assign(document.createElement('video'), { muted: true, playsInline: true }), img = new Image(); let flux, son, ana, vivant = true, prete;
   const fermer = () => { flux?.getTracks().forEach(t => t.stop()); son?.close(); son = null; };
   auDepart(() => { vivant = false; fermer(); });
-  q('#fo', n).innerHTML = boutons(['v', 'h'], { v: 'Vertical', h: 'Horizontal' }, FORMATS, c.format); surChoix(q('#fo', n), k => { c.format = k; regler({ format: k }); });
-  q('#di', n).innerHTML = boutons(['bulle', 'cote', 'visage', 'ecran'], NOMS, MISES, c.disposition); surChoix(q('#di', n), k => { c.disposition = k; regler({ disposition: k }); });
+  q('#fo', n).innerHTML = boutons(['v', 'h'], { v: 'Vertical', h: 'Horizontal' }, FORMATS, c.format); surChoix(q('#fo', n), k => { c.format = k; c.choix = null; regler({ format: k }); });
+  q('#di', n).innerHTML = boutons(['bulle', 'cote', 'visage', 'ecran'], NOMS, MISES, c.disposition); surChoix(q('#di', n), k => { c.disposition = k; c.choix = null; regler({ disposition: k }); });
   async function brancher() {
     fermer(); q('#go', n).disabled = true; const cam = q('#cam', n).value, mic = q('#mic', n).value;
     if (!mic || !acces.micro) return avis("Branche un micro : c'est ta voix qui guide le montage.", 7);
@@ -64,10 +64,17 @@ pages.prise = prise; async function prise() {
       b.onclick = () => { for (const x of z.children) x.setAttribute('aria-pressed', x === b); c.source = s.id || null; c.affichage = s.ecran ? s.affichage || 'principal' : null; img.src = s.image ?? ''; c.image = !!s.image; }; z.append(b); if (s === l[0] || (!l.length && !s.id)) b.click();
     }
   })();
+  // la bulle et l'écran se placent avant même de filmer : on les fait glisser, on tire un coin. L'app s'en souvient
+  const sans = () => ({ sansEcran: !c.source, sansVisage: !vid.srcObject }), k = () => clef(c.disposition, sans()), places = () => E.reg.cadres?.[c.format], ici = () => mise(c.format, c.disposition, sans(), places()); let depart = null;
+  const placer = x => { const l = { ...places() }; if (x) l[k()] = { ...l[k()], ...x }; else delete l[k()]; E.reg.cadres = { ...E.reg.cadres, [c.format]: l }; }, deux = m => m.vo > 0.5 && m.eo > 0.5;
+  const main = manier(q('.scene', n), toile, {
+    taille: () => TAILLE[c.format], libre: () => !prete && deux(ici()), cle: b => b.genre, choisie: () => c.choix, choisir: b => { c.choix = b?.genre ?? null; }, debut: () => { depart = ici()[c.choix]; }, bouger: d => placer({ [c.choix]: bougerCadre(depart, d, TAILLE[c.format]) }), fini: () => regler({ cadres: E.reg.cadres }),
+    enlever: () => q(`#di [data-k=${c.choix === 'visage' ? 'ecran' : 'visage'}]`, n).click(),
+  }); q('#rem', n).onclick = () => { placer(null); regler({ cadres: E.reg.cadres }); };
   const tampon = new Float32Array(1024);
   (function voir() {
     if (!vivant) return; requestAnimationFrame(voir); const [W, H] = TAILLE[c.format]; if (toile.width !== W / 2) { toile.width = W / 2; toile.height = H / 2; }
-    const cam = vid.srcObject && vid.videoWidth, m = mise(c.format, c.disposition, { sansEcran: !c.source, sansVisage: !vid.srcObject }); ctx.setTransform(0.5, 0, 0, 0.5, 0, 0);
+    const cam = vid.srcObject && vid.videoWidth, m = ici(), b = (genre, [x, y, w, h]) => ({ genre, x, y, w, h }); ctx.setTransform(0.5, 0, 0, 0.5, 0, 0); main.voir([b('ecran', m.ecran), b('visage', m.visage)]); q('#rem', n).hidden = prete || !places()?.[k()];
     dessiner(ctx, W, H, m, { fond: E.reg.fond ?? 'noir', ecran: c.image && img.complete ? { w: img.naturalWidth, h: img.naturalHeight, dessiner: (x, ...a) => x.drawImage(img, ...a) } : null, visage: cam ? { w: vid.videoWidth, h: vid.videoHeight, dessiner: (x, ...a) => x.drawImage(vid, ...a) } : null, miroir: true });
     if (ana && son) { ana.getFloatTimeDomainData(tampon); const v = Math.sqrt(tampon.reduce((s, x) => s + x * x, 0) / 1024); q('.niveau i', n).style.transform = `scaleX(${Math.max(0, Math.min(1, (20 * Math.log10(v + 1e-5) + 60) / 52)).toFixed(2)})`; }
   })();
@@ -76,7 +83,7 @@ pages.prise = prise; async function prise() {
     try {
       if (!c.source && !vid.srcObject) throw new Error('Choisis un écran ou une caméra.');
       if (c.source) e = await ouvrirEcran(c.source); // tout de suite : l'ordinateur veut un clic récent
-      pr = new Prise({ camera: flux, ecran: e, affichage: c.affichage }); await pr.preparer(); const id = await studio.creer({ titre: nomDuJour(), ...await base(), format: c.format, disposition: c.source ? c.disposition : 'visage', brut: true }); await pr.ouvrir(id);
+      pr = new Prise({ camera: flux, ecran: e, affichage: c.affichage }); await pr.preparer(); const id = await studio.creer({ titre: nomDuJour(), ...await base(), format: c.format, disposition: c.source ? c.disposition : 'visage', ...E.reg.cadres ? { cadres: structuredClone(E.reg.cadres) } : {}, brut: true }); await pr.ouvrir(id);
       compte = el('<div class="compte"></div>'); q('.scene', n).append(compte);
       for (const k of [3, 2, 1]) { compte.replaceChildren(el(`<span>${k}</span>`)); await new Promise(r => setTimeout(r, window.essaiRapide ? 400 : 900)); }
       flux = null; vivant = false; son?.close(); son = null; vid.srcObject = null; await tourner(pr);

@@ -8,8 +8,8 @@ const titre = t => `<h1>${t}</h1>`;
 
 // ---------------------------------------------------------------- styles : les miens, et ceux de la communauté
 const onglets = (k, l, f) => { const n = el(`<div class="choix haut" role="group">${l.map(([x, t, nb]) => `<button data-k="${x}" aria-pressed="${x === k}">${t}<small class="nb">${nb}</small></button>`).join('')}</div>`); surChoix(n, x => x !== k && f(x)); n.compter = (x, nb) => { q(`[data-k=${x}] .nb`, n).textContent = nb; }; return n; };
-const ongletsStyles = k => onglets(k, [['styles', 'Mes styles', FIXES.length + E.perso.length], ['communaute', 'Communauté', FIXES.length + E.nbPublics]], aller), lirePublics = async () => { const r = await studio.communaute(); E.nbPublics = r.styles?.length ?? 0; return r; };
-const recent = s => s.perso && Date.now() - parseInt(s.id.slice(6), 36) < NEUF; // l'identifiant d'un style dit quand il est né
+const ongletsStyles = k => onglets(k, [['styles', 'Mes styles', FIXES.length + E.perso.length], ['communaute', 'Communauté', FIXES.length + E.nbPublics]], aller); export const lirePublics = async () => { const r = await studio.communaute(); E.nbPublics = r.styles?.length ?? 0; return r; };
+export const recent = s => s.perso && Date.now() - parseInt(s.id.slice(6), 36) < NEUF; // l'identifiant d'un style dit quand il est né
 const ETATS = { attente: ['temps', 'En attente'], public: ['monde', 'Public'], refuse: ['croix', 'Refusé'] };
 function carte(s, v, rang, neuf) { const c = el(`<div class="style" data-id="${ech(s.id)}"><span class="toile"></span>${neuf ? new_ : ''}<b>${ech(s.nom)}</b>${s.auteur ? `<small class="par">par ${ech(s.auteur)}</small>` : ''}<small>${ech(s.phrase)}</small><div class="rang">${rang}</div></div>`); q('.toile', c).append(v.toile); return c; }
 const ecouter = (s, v) => () => v.mt && !v.mt.sons.length ? avis('Ce style ne met pas de sons.') : v.ecouter();

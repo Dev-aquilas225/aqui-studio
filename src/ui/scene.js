@@ -23,8 +23,13 @@ const MISES = {
 const lerp = (a, b, t) => a + (b - a) * t, lerpL = (a, b, t) => a.map((x, i) => lerp(x, b[i], t));
 export const doux = t => { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t); };
 
-export function mise(format, nom, { sansEcran, sansVisage } = {}) {
-  return MISES[format][sansEcran ? 'visage' : sansVisage ? 'ecran' : nom] ?? MISES[format].bulle;
+/// la disposition dont il s'agit vraiment : sans écran filmé, c'est toujours le visage
+export const clef = (nom, { sansEcran, sansVisage } = {}) => sansEcran ? 'visage' : sansVisage ? 'ecran' : nom;
+/// cadres : ce qui a été déplacé à la main, par disposition. { bulle: { visage: [x, y, l, h], ecran: false } }, où false veut dire enlevé
+export function mise(format, nom, abs, cadres) {
+  const k = clef(nom, abs), m = MISES[format][k] ?? MISES[format].bulle, c = cadres?.[k]; if (!c) return m; const r = { ...m }, [W, H] = TAILLE[format];
+  for (const [x, rayon, vu] of [['visage', 'vr', 'vo'], ['ecran', 'er', 'eo']]) { const b = c[x]; if (b === false) r[vu] = 0; else if (b) { r[x] = b; r[rayon] = m[rayon] ? m[rayon] * b[2] / m[x][2] : b[0] <= 1 && b[1] <= 1 && b[0] + b[2] >= W - 1 && b[1] + b[3] >= H - 1 ? 0 : 30; } }
+  return r;
 }
 function melange(a, b, t) {
   // ce qui est caché prend la place de l'autre disposition : il apparaît ou disparaît sur place
@@ -32,13 +37,15 @@ function melange(a, b, t) {
   return { ecran: lerpL(ea.ecran, eb.ecran, t), er: lerp(ea.er, eb.er, t), eo: lerp(a.eo, b.eo, t),
     visage: lerpL(va.visage, vb.visage, t), vr: lerp(va.vr, vb.vr, t), vo: lerp(a.vo, b.vo, t) };
 }
-// plans : [{debut, fin, nom, zoom}] en temps du montage, triés, sans chevauchement
-export function miseA(t, format, defaut, plans, abs) {
-  const D = mise(format, defaut, abs); let m = D, z = 1;
+// plans : [{debut, fin, nom, zoom, cadres}] en temps du montage, triés, sans chevauchement. Un plan peut avoir ses propres cadres
+const aLui = (cadres, p, format, abs) => { const x = p.cadres?.[format]; if (!x) return cadres; const k = clef(p.nom, abs); return { ...cadres, [k]: { ...cadres?.[k], ...x } }; };
+export const miseDe = (format, p, abs, cadres) => mise(format, p.nom, abs, aLui(cadres, p, format, abs));
+export function miseA(t, format, defaut, plans, abs, cadres) {
+  const D = mise(format, defaut, abs, cadres); let m = D, z = 1;
   for (const p of plans) {
     if (t < p.debut || t > p.fin + FONDU) continue;
     const k = t <= p.fin ? (p.debut <= 0.05 ? 1 : doux((t - p.debut) / FONDU)) : 1 - doux((t - p.fin) / FONDU);
-    if (p.nom) m = melange(m, mise(format, p.nom, abs), k);
+    if (p.nom) m = melange(m, miseDe(format, p, abs, cadres), k);
     if (p.zoom) z = lerp(z, p.zoom, k);
   }
   return { ...m, zoom: z };
