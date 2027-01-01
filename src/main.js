@@ -1,11 +1,11 @@
 // Aqui Studio, côté système : fenêtres, fichiers, choix de l'écran, souris, IA. Rien ici ne dépend de Windows ou du Mac.
 import { app, BrowserWindow, desktopCapturer, dialog, globalShortcut, ipcMain, Menu, Notification, protocol, safeStorage, screen, session, shell, systemPreferences } from 'electron';
 import fs from 'node:fs'; import fsp from 'node:fs/promises'; import path from 'node:path'; import { Readable } from 'node:stream'; import { fileURLToPath, pathToFileURL } from 'node:url';
-import { execFile } from 'node:child_process';
+import { execFile, spawn } from 'node:child_process';
 import * as ia from './ia.js'; import * as service from './service.js'; import * as maj from './maj.js'; import * as lecompte from './compte.js'; import * as trouver from './trouver.js'; import { CONSIGNES } from './ui/montage.js'; import { nettoyerRecette, empreinteDe } from './ui/effets.js'; import { nettoyerFond } from './ui/fond.js';
 
 const ICI = path.dirname(fileURLToPath(import.meta.url));
-const MAC = process.platform === 'darwin', { VERIF, ESSAI, version: VERSION, base: SOCLE } = globalThis.depart; // préparé par depart.js
+const MAC = process.platform === 'darwin', LINUX = process.platform === 'linux', { VERIF, ESSAI, version: VERSION, base: SOCLE } = globalThis.depart; // préparé par depart.js
 const DOSSIER = ESSAI ? path.join(ESSAI, 'videos') : path.join(app.getPath('videos'), 'Aqui Studio');
 const REGLAGES = path.join(app.getPath('userData'), 'reglages.json'), STYLES = path.join(app.getPath('userData'), 'styles.json'), ETUDE = path.join(app.getPath('userData'), 'etude'), MUSIQUES = path.join(DOSSIER, '_musiques'), FILMS = path.join(app.getPath('userData'), 'films'), PARTAGES = path.join(app.getPath('userData'), 'partages.json'), SONS = path.join(app.getPath('userData'), 'sons.json'), SONS_PUBLICS = path.join(app.getPath('userData'), 'sons-publics.json');
 let fen, barre, source, souris;
@@ -86,7 +86,7 @@ rep('systeme', () => ({ mac: MAC, windows: process.platform === 'win32', version
 const majs = async () => { const x = await maj.chercher(); dire('maj', x); return x; };
 rep('pret', () => { globalThis.depart.pret(); if (service.adresse() && !VERIF) { const f = () => majs().catch(e => console.error('mise à jour :', e.message)); f(); setInterval(f, 30 * 60000).unref(); } return maj.ou(); });
 rep('chercherMaj', majs);
-rep('installerMaj', async () => { const x = maj.ou(); if (x.etat === 'complet') return shell.openExternal(new URL('/telecharger/' + (MAC ? 'mac' : 'windows'), service.adresse()).href); if (x.etat !== 'prete') return; if (!ESSAI) app.relaunch(); app.quit(); });
+rep('installerMaj', async () => { const x = maj.ou(); if (x.etat === 'complet') return shell.openExternal(new URL('/telecharger/' + (MAC ? 'mac' : LINUX ? 'linux' : 'windows'), service.adresse()).href); if (x.etat !== 'prete') return; if (!ESSAI) app.relaunch(process.env.APPIMAGE ? { execPath: process.env.APPIMAGE } : undefined); app.quit(); });
 rep('lister', async () => {
   const l = await Promise.all((await fsp.readdir(DOSSIER, { withFileTypes: true })).filter(d => d.isDirectory() && /^[\w-]+$/.test(d.name)).map(async d => {
     const p = await lireJson(path.join(DOSSIER, d.name, 'projet.json')); return p && { ...p, id: d.name, fichiers: await fsp.readdir(path.join(DOSSIER, d.name)) };
@@ -189,7 +189,7 @@ rep('etudier', async ({ lien, chemin }) => {
   const nom = (await fsp.readdir(ETUDE)).find(f => /^video\.(mp4|webm|mkv|mov)$/.test(f)); if (!nom) throw new Error('Cette vidéo est trop longue ou introuvable. Choisis-en une de moins de 15 minutes.'); return { nom, titre: '', source: u.href.split('?')[0] };
 });
 rep('finEtude', () => { telechargement?.kill(); return viderEtude(); });
-const trouverOutil = nom => { for (const d of MAC ? ['/opt/homebrew/bin', '/usr/local/bin', path.join(app.getPath('home'), '.local/bin')] : (process.env.PATH ?? '').split(path.delimiter)) { const f = path.join(d, nom + (MAC ? '' : '.exe')); if (path.isAbsolute(d) && fs.existsSync(f)) return f; } return null; };
+const trouverOutil = nom => { for (const d of MAC ? ['/opt/homebrew/bin', '/usr/local/bin', path.join(app.getPath('home'), '.local/bin')] : (process.env.PATH ?? '').split(path.delimiter)) { const f = path.join(d, nom + (MAC || LINUX ? '' : '.exe')); if (path.isAbsolute(d) && fs.existsSync(f)) return f; } return null; };
 
 rep('sources', async () => {
   if (ESSAI) { const vue = process.env.AQUI_VUE, image = vue ? 'data:image/jpeg;base64,' + fs.readFileSync(vue, 'base64') : ''; return { l: [{ id: 'screen:essai', nom: 'Écran', ecran: true, affichage: '', image }, ...vue ? [{ id: 'window:essai', nom: 'Mon navigateur', ecran: false, affichage: '', image }] : []] }; }
@@ -202,7 +202,7 @@ rep('acces', async quoi => { // la dictée ne demande que le micro
   if (!MAC || ESSAI) return { camera: true, micro: true };
   return { camera: quoi !== 'micro' && await systemPreferences.askForMediaAccess('camera'), micro: await systemPreferences.askForMediaAccess('microphone') };
 });
-rep('reglagesSysteme', quoi => shell.openExternal(MAC ? `x-apple.systempreferences:com.apple.preference.security?Privacy_${{ ecran: 'ScreenCapture', camera: 'Camera', micro: 'Microphone' }[quoi] ?? ''}` : `ms-settings:privacy-${quoi === 'camera' ? 'webcam' : 'microphone'}`));
+rep('reglagesSysteme', quoi => { if (LINUX) throw new Error('Ouvre les Paramètres de ton ordinateur, puis Confidentialité.'); return shell.openExternal(MAC ? `x-apple.systempreferences:com.apple.preference.security?Privacy_${{ ecran: 'ScreenCapture', camera: 'Camera', micro: 'Microphone' }[quoi] ?? ''}` : `ms-settings:privacy-${quoi === 'camera' ? 'webcam' : 'microphone'}`); });
 
 // la souris, pour que le cadre vertical la suive
 rep('souris', (affichage) => {
@@ -236,7 +236,9 @@ rep('cle', async k => {
   await changer(REGLAGES, {}, avant => ({ ...avant, cle: safeStorage.encryptString(k.trim()).toString('base64') }));
 });
 rep('claude', () => ia.statut());
-rep('ouvrirClaude', async () => { const bin = await ia.trouverClaude(); if (!bin) throw new Error("Claude Code n'est pas encore installé."); if (MAC) execFile('open', ['-a', 'Terminal', bin]); else await shell.openPath(bin); }); // le vrai Claude Code, tel quel : c'est lui qui demande la connexion
+/// Sur Linux, chaque bureau a son terminal : on prend le premier qui est installé
+const terminal = bin => { for (const [nom, ...args] of [['x-terminal-emulator', '-e'], ['gnome-terminal', '--'], ['konsole', '-e'], ['xfce4-terminal', '-x'], ['xterm', '-e']]) { const t = trouverOutil(nom); if (t) return new Promise((oui, non) => { const p = spawn(t, [...args, bin], { detached: true, stdio: 'ignore' }); p.once('spawn', () => { p.unref(); oui(); }); p.once('error', non); }); } throw new Error('Ouvre ton terminal et tape : claude'); };
+rep('ouvrirClaude', async () => { const bin = await ia.trouverClaude(); if (!bin) throw new Error("Claude Code n'est pas encore installé."); if (MAC) execFile('open', ['-a', 'Terminal', bin]); else if (LINUX) await terminal(bin); else await shell.openPath(bin); }); // le vrai Claude Code, tel quel : c'est lui qui demande la connexion
 const SITES = { claude: 'https://code.claude.com/docs/en/setup', cles: 'https://platform.claude.com/settings/keys', tiktok: 'https://www.tiktok.com/tiktokstudio/upload', instagram: 'https://www.instagram.com/', facebook: 'https://www.facebook.com/reels/create', linkedin: 'https://www.linkedin.com/feed/?shareActive=true', youtube: 'https://studio.youtube.com/', magnetoscope: 'https://github.com/yt-dlp/yt-dlp' };
 const CHEZ_NOUS = { confidentialite: '/confidentialite.html', compte: '/montages' }, ouvrirPage = u => { if (ESSAI) globalThis.pageOuverte = u; else return shell.openExternal(u); };
 rep('site', nom => { if (Object.hasOwn(CHEZ_NOUS, nom) && service.adresse()) return ouvrirPage(new URL(CHEZ_NOUS[nom], service.adresse()).href); if (Object.hasOwn(SITES, nom)) return ouvrirPage(SITES[nom]); });

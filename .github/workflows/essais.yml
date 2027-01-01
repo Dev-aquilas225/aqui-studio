@@ -1,14 +1,14 @@
-# À chaque proposition : la logique, puis la vraie app, sur un vrai Windows et un vrai Mac. Rien n'est publié.
+# À chaque proposition : la logique, puis la vraie app, sur un vrai Windows, un vrai Mac et un vrai Linux. Rien n'est publié.
 name: Essais
 on:
-  push: { branches: [main] }
+  push: { branches: [main, linux] }
   pull_request:
 permissions: { contents: read }
 concurrency: { group: "essais-${{ github.ref }}", cancel-in-progress: true }
 jobs:
   essayer:
     name: ${{ matrix.nom }}
-    strategy: { fail-fast: false, matrix: { include: [{ nom: Windows, os: windows-latest }, { nom: Mac, os: macos-latest }] } }
+    strategy: { fail-fast: false, matrix: { include: [{ nom: Windows, os: windows-latest }, { nom: Mac, os: macos-latest }, { nom: Linux, os: ubuntu-latest }] } }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     steps:
@@ -17,6 +17,12 @@ jobs:
       - uses: actions/setup-node@v5
         with: { node-version: 24, cache: npm }
       - run: npm ci
+      - name: Un écran pour Linux
+        if: ${{ runner.os == 'Linux' }}
+        run: |
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          command -v Xvfb || (sudo apt-get update -q && sudo apt-get install -yq xvfb)
+          Xvfb :99 -screen 0 1920x1200x24 & echo "DISPLAY=:99" >> "$GITHUB_ENV"
       - name: La logique
         run: npm test
       - name: Ce que cette machine sait faire

@@ -20,6 +20,7 @@
     "verifier": "electron . --verifier",
     "mac": "npm run composants && electron-builder --mac --arm64",
     "windows": "npm run composants && electron-builder --win --x64",
+    "linux": "npm run composants && electron-builder --linux --x64",
     "cle-maj": "node scripts/publier.mjs cle",
     "publier": "npm run composants && node scripts/publier.mjs"
   },

@@ -16,7 +16,7 @@ async function chercher() {
     : [path.join(h, '.local/bin/claude'), '/opt/homebrew/bin/claude', '/usr/local/bin/claude', path.join(h, '.claude/local/claude'), path.join(h, '.npm-global/bin/claude')];
   for (const f of l) if (fs.existsSync(f)) return f;
   // une app ouverte depuis le bureau n'a pas toujours le chemin du terminal : on le lui demande. Sous Windows, « $PATH: » ne cherche que là, jamais dans le dossier courant
-  return new Promise(r => execFile(WIN ? path.join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'where.exe') : process.env.SHELL || '/bin/zsh', WIN ? ['$PATH:claude.exe'] : ['-lc', 'command -v claude'], { timeout: 6000 }, (e, s) => { const f = (s ?? '').trim().split(/\r?\n/).pop(); r(!e && f && fs.existsSync(f) ? f : null); }));
+  return new Promise(r => execFile(WIN ? path.join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'where.exe') : process.env.SHELL || (process.platform === 'linux' ? '/bin/sh' : '/bin/zsh'), WIN ? ['$PATH:claude.exe'] : ['-lc', 'command -v claude'], { timeout: 6000 }, (e, s) => { const f = (s ?? '').trim().split(/\r?\n/).pop(); r(!e && f && fs.existsSync(f) ? f : null); }));
 }
 
 /// Installé ? connecté ? On le demande à Claude Code. L'app ne voit ni mot de passe ni clé, et ne garde pas l'adresse e-mail.
