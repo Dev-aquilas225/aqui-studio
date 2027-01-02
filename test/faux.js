@@ -9,3 +9,7 @@ export const faux = `
     navigator.mediaDevices.getDisplayMedia = async () => faux(1920, 1080, '#533');
     navigator.mediaDevices.enumerateDevices = async () => [{ kind: 'videoinput', deviceId: 'c', label: 'Caméra' }, { kind: 'audioinput', deviceId: 'm', label: 'Micro' }];
     document.querySelector('#neuf').click();`;
+/// Les mêmes, mais chaque image porte son heure en cases noires et blanches, en bas : on sait au millième près ce qu'elle montre, même si la machine n'en fait que dix par seconde. Le tour dure un nombre rond de secondes : sinon il cacherait un décalage
+const TEXTE = 'x.fillText(k++, W / 3, H / 2);', BITS = 17;
+export const TOUR = 128000, fauxDate = faux.replace(TEXTE, TEXTE + ` const ms = Math.floor(t) % ${TOUR}, q = W / 32; for (let b = 0; b < ${BITS}; b++) { x.fillStyle = ms >> b & 1 ? "#fff" : "#000"; x.fillRect(q * (b + 1), H - q * 2, q, q); }`);
+export const lireDate = `(v, M, dec) => (async () => { const c = new OffscreenCanvas(640, 360), x = c.getContext('2d', { willReadFrequently: true }), l = []; for await (const s of new M.VideoSampleSink(v.video).samples()) { s.draw(x, 0, 0, 640, 360); const d = x.getImageData(0, 330, 640, 1).data; let ms = 0; for (let b = 0; b < ${BITS}; b++) if (d[(20 * (b + 1) + 10) * 4] > 128) ms |= 1 << b; l.push([Math.round((s.timestamp + dec) * 1e4) / 10, ms]); s.close(); } return l; })()`;
