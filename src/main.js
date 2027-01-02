@@ -2,7 +2,7 @@
 import { app, BrowserWindow, desktopCapturer, dialog, globalShortcut, ipcMain, Menu, Notification, protocol, safeStorage, screen, session, shell, systemPreferences } from 'electron';
 import fs from 'node:fs'; import fsp from 'node:fs/promises'; import path from 'node:path'; import { Readable } from 'node:stream'; import { fileURLToPath, pathToFileURL } from 'node:url';
 import { execFile, spawn } from 'node:child_process';
-import * as ia from './ia.js'; import * as codex from './codex.js'; import * as service from './service.js'; import * as maj from './maj.js'; import * as lecompte from './compte.js'; import * as trouver from './trouver.js'; import { CONSIGNES } from './ui/montage.js'; import { nettoyerRecette, empreinteDe } from './ui/effets.js'; import { nettoyerFond } from './ui/fond.js';
+import * as ia from './ia.js'; import * as codex from './codex.js'; import { coffre } from './coffre.js'; import * as service from './service.js'; import * as maj from './maj.js'; import * as lecompte from './compte.js'; import * as trouver from './trouver.js'; import { CONSIGNES } from './ui/montage.js'; import { nettoyerRecette, empreinteDe } from './ui/effets.js'; import { nettoyerFond } from './ui/fond.js';
 
 const ICI = path.dirname(fileURLToPath(import.meta.url));
 const MAC = process.platform === 'darwin', LINUX = process.platform === 'linux', { VERIF, ESSAI, version: VERSION, base: SOCLE } = globalThis.depart; // préparé par depart.js
@@ -129,7 +129,7 @@ rep('jeterMusique', async nom => { await shell.trashItem(path.join(MUSIQUES, nom
 
 // les sons recréés d'une vidéo : gardés ici, et partagés à la communauté. Seule la recette part : des nombres, ni nom d'auteur, ni bout de vidéo
 const lesSons = async () => ({ miens: await lireJson(SONS, []), publics: await lireJson(SONS_PUBLICS, []) });
-async function partagerSons() { const l = await lireJson(SONS, []), reste = l.filter(s => !s.partage && !s.prive); if (!reste.length || !service.adresse() || !(await reglages()).jeton) return; for (let i = 0; i < reste.length; i += 6) { const lot = reste.slice(i, i + 6), { sons } = await avecCompte('/v1/sons', { corps: { sons: lot.map(({ type, recette }) => ({ type, recette })) } }); lot.forEach((s, k) => { s.partage = sons[k].id; if (sons[k].id === s.id) s.nom = sons[k].nom; }); } await changer(SONS, [], ici => ici.map(s => { const x = l.find(x => x.id === s.id); return x?.partage ? x : s; })); }
+async function partagerSons() { const l = await lireJson(SONS, []), reste = l.filter(s => !s.partage && !s.prive); if (!reste.length || !service.adresse() || !await a('jeton')) return; for (let i = 0; i < reste.length; i += 6) { const lot = reste.slice(i, i + 6), { sons } = await avecCompte('/v1/sons', { corps: { sons: lot.map(({ type, recette }) => ({ type, recette })) } }); lot.forEach((s, k) => { s.partage = sons[k].id; if (sons[k].id === s.id) s.nom = sons[k].nom; }); } await changer(SONS, [], ici => ici.map(s => { const x = l.find(x => x.id === s.id); return x?.partage ? x : s; })); }
 rep('sons', lesSons);
 rep('relireSons', async () => { await partagerSons().catch(e => console.error('sons :', e.message)); if (service.adresse()) await ecrireJson(SONS_PUBLICS, (await service.appeler('/v1/sons')).sons); return lesSons(); });
 rep('garderSons', async (l, prive) => { const eux = l.slice(0, 6).map(s => { const recette = s.type === 'fond' ? nettoyerFond(s.recette) : nettoyerRecette(s.recette); if (!recette) throw new Error('Ce son est illisible.'); return { id: empreinteDe(s.type === 'fond' ? 'f' : 'r', recette), type: s.type === 'fond' ? 'fond' : 'effet', nom: String(s.nom).slice(0, 40), recette, quand: Date.now(), partage: false, ...prive === true ? { prive: true } : {} }; }); // prive : venu d'un style importé, il ne part que si on partage ce style
@@ -231,16 +231,12 @@ rep('commande', c => dire('commande', c));
 rep('etatBarre', x => { if (barre && !barre.isDestroyed()) barre.webContents.send('etat', x); });
 
 // ---- réglages et IA
-const reglages = () => lireJson(REGLAGES, {});
-rep('reglages', async () => { const { cle, cleGemini, jeton, compte, ...r } = await reglages(); return { ...r, aUneCle: !!cle, aGemini: !!cleGemini }; });
+const reglages = () => lireJson(REGLAGES, {}), { cacher, secret, a, oublier } = coffre({ boite: ESSAI && process.env.AQUI_SANS_TROUSSEAU ? { isEncryptionAvailable: () => false } : safeStorage, lire: reglages, changer: f => changer(REGLAGES, {}, f) });
+rep('reglages', async () => { const { cle, cleGemini, jeton, compte, ...r } = await reglages(); return { ...r, aUneCle: await a('cle'), aGemini: await a('cleGemini') }; });
 rep('regler', async x => { const { cle, cleGemini, jeton, compte, aUneCle, aGemini, ...r } = x; await changer(REGLAGES, {}, avant => ({ ...avant, ...r })); });
-rep('cle', async k => {
-  if (!k) return changer(REGLAGES, {}, ({ cle, ...r }) => r);
-  if (!safeStorage.isEncryptionAvailable()) throw new Error("L'ordinateur ne peut pas protéger la clé, elle n'est pas gardée.");
-  await changer(REGLAGES, {}, avant => ({ ...avant, cle: safeStorage.encryptString(k.trim()).toString('base64') }));
-});
+rep('cle', k => k ? cacher('cle', String(k).trim()) : oublier('cle')); // répond false si la clé ne tient que jusqu'à la fermeture
 rep('gemini', async k => { // essayée chez Google avant d'être gardée, chiffrée comme l'autre ; sans clé : on l'oublie
-  const cle = String(k ?? '').trim(); if (!cle) return changer(REGLAGES, {}, ({ cleGemini, ...r }) => r); await ia.essayerGemini(cle); await cacher('cleGemini', cle);
+  const cle = String(k ?? '').trim(); if (!cle) return oublier('cleGemini'); await ia.essayerGemini(cle); return cacher('cleGemini', cle);
 });
 rep('claude', () => ia.statut());
 rep('chatgpt', () => codex.statut());
@@ -254,16 +250,13 @@ const CHEZ_NOUS = { confidentialite: '/confidentialite.html', compte: '/montages
 rep('site', nom => { if (Object.hasOwn(CHEZ_NOUS, nom) && service.adresse()) return ouvrirPage(new URL(CHEZ_NOUS[nom], service.adresse()).href); if (Object.hasOwn(SITES, nom)) return ouvrirPage(SITES[nom]); });
 rep('dossierVideos', () => shell.openPath(DOSSIER));
 
-const secret = async nom => { const v = (await reglages())[nom]; return v ? safeStorage.decryptString(Buffer.from(v, 'base64')) : null; };
-const cacher = async (nom, v) => { if (!safeStorage.isEncryptionAvailable()) throw new Error("L'ordinateur ne peut pas protéger ce code, il n'est pas gardé."); await changer(REGLAGES, {}, avant => ({ ...avant, [nom]: safeStorage.encryptString(v).toString('base64') })); };
-
 // ---- le compte Google : le jeton est chiffré ici et ne va jamais à la page
-const oublierCompte = () => changer(REGLAGES, {}, ({ jeton, compte, ...r }) => r), noterCompte = compte => changer(REGLAGES, {}, r => ({ ...r, compte }));
+const oublierCompte = async () => { await oublier('jeton'); await changer(REGLAGES, {}, ({ compte, ...r }) => r); }, noterCompte = compte => changer(REGLAGES, {}, r => ({ ...r, compte }));
 const avecCompte = async (chemin, o) => { const jeton = await secret('jeton'); if (!jeton) throw new Error('Connecte-toi avec Google.'); try { return await service.appeler(chemin, { ...o, code: jeton }); } catch (e) { if (e.statut === 401) await oublierCompte(); throw e; } };
-rep('compte', async relire => { const c = (await reglages()).compte ?? null; if (!c || !relire || !service.adresse()) return c; try { const x = await avecCompte('/v1/compte'); await noterCompte(x); return x; } catch (e) { return e.statut === 401 ? null : c; } }); // sans Internet, on garde ce qu'on sait
+rep('compte', async relire => { const c = await a('jeton') ? (await reglages()).compte ?? null : null; if (!c || !relire || !service.adresse()) return c; try { const x = await avecCompte('/v1/compte'); await noterCompte(x); return x; } catch (e) { return e.statut === 401 ? null : c; } }); // sans Internet, on garde ce qu'on sait
 rep('entrer', async () => {
   const r = await lecompte.entrer(ouvrirPage); if (!ESSAI && fen) { if (fen.isMinimized()) fen.restore(); fen.show(); app.focus({ steal: true }); } if (!r) return null;
-  await cacher('jeton', r.jeton); await noterCompte(r.compte); partagerSons().catch(e => console.error('sons :', e.message)); return r.compte;
+  const garde = await cacher('jeton', r.jeton); await noterCompte(r.compte); partagerSons().catch(e => console.error('sons :', e.message)); return { ...r.compte, garde };
 });
 /// Combien de vidéos le compte peut encore faire monter. Sans compte, on sait seulement si c'est ouvert.
 rep('compteur', async () => { if (!service.adresse()) return { ouvert: false }; try { const jeton = await secret('jeton'); return { ouvert: true, ...jeton ? await avecCompte('/v1/montages') : await service.appeler('/v1/montages') }; } catch (e) { return e.statut === 401 ? { ouvert: true } : { ouvert: false, erreur: e.statut === 503 ? undefined : e.message }; } });

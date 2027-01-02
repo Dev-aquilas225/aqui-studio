@@ -10,6 +10,6 @@ export function boutonGoogle(apres) {
   non.onclick = () => studio.annulerEntree();
   b.onclick = async () => {
     b.disabled = true; attente.hidden = false;
-    try { const c = await studio.entrer(); if (!c) return; E.compte = c; lireCompteur(); if (!E.reg.auteur) await regler({ auteur: c.nom.slice(0, 24) }); avis(c.bloque ? 'Ce compte ne peut plus partager.' : `Connecté avec ${c.email}`); if (n.isConnected) await apres?.(c); } catch (e) { rate(e); } finally { b.disabled = false; attente.hidden = true; }
+    try { const r = await studio.entrer(); if (!r) return; const { garde, ...c } = r; E.compte = c; lireCompteur(); if (!E.reg.auteur) await regler({ auteur: c.nom.slice(0, 24) }); avis(c.bloque ? 'Ce compte ne peut plus partager.' : garde === false ? `Connecté jusqu'à la fermeture : ce Linux n'a pas de trousseau.` : `Connecté avec ${c.email}`); if (n.isConnected) await apres?.(c); } catch (e) { rate(e); } finally { b.disabled = false; attente.hidden = true; }
   }; return n;
 }

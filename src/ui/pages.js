@@ -3,6 +3,7 @@ import { q, E, avis, rate, enClair, regler, neuf, decouvrir, ecran, auDepart, pa
 import { icone, aigle, ech, el, pluriel } from './outils.js';
 import { FIXES, TEXTES, POLICES, MOMENTS, COUPES, POSITIONS, PARLE, PAR_DEFAUT, nettoyerStyle, trouverStyle } from './styles.js';
 import { infos } from './effets.js'; import { NEUF, new_, lireSons, relireSons, garderSons, listeEffets, menuEffets, wavDe } from './sons.js'; import { BANQUE, nombre } from './banque.js'; import { rayonnage } from './rayonnage.js'; import { apercu, vitrine, petitFilm, jouerEffet, couperSons } from './apercu.js'; import { lireStyle } from './montage.js'; import { etudier } from './etude.js'; import * as V from './medias.js'; import { boutonGoogle, lireCompte } from './compte.js'; import { preparer, garderCopie, passer, finCopie, versDetails } from './details.js';
+const PASSAGE = "Ta clé sert jusqu'à la fermeture : ce Linux n'a pas de trousseau pour la garder.";
 
 const titre = t => `<h1>${t}</h1>`;
 
@@ -209,7 +210,7 @@ pages.claude = async ou => {
       const r = el('<div class="rang"></div>'); r.append(lien('Changer ma clé', () => google(true)), lien('Enlever ma clé', async () => { await studio.gemini(null); E.reg.aGemini = false; if (sert) await regler({ ia: null }); dessinerMenu(); if (vivant) tout(); avis('Ta clé est effacée de cet ordinateur.'); })); z.append(r); return;
     }
     const f = el(`<form class="pile"><p>Gratuit avec ton compte Google. Il limite le nombre de montages par jour.</p><button type="button" class="gros petit calme" id="g-creer">Créer ma clé${icone('dehors')}</button><input class="saisie" type="password" id="g-cle" autocomplete="off" aria-label="Clé Gemini" placeholder="Colle ta clé ici"><button class="gros petit" id="g-poser">Utiliser Gemini</button><p class="note">Avec une clé gratuite, Google peut lire et garder le texte et les petites images que l'app lui envoie. Jamais ta vidéo ni ton son. Réservé aux 18 ans et plus.</p></form>`); q('#g-creer', f).onclick = () => studio.site('gemini');
-    f.onsubmit = async e => { e.preventDefault(); const b = q('#g-poser', f), k = q('#g-cle', f).value.trim(); if (!k) return avis('Colle ta clé Gemini.'); b.disabled = true; b.textContent = 'Je demande à Google…'; try { await studio.gemini(k); E.reg.aGemini = true; await prendre('gemini'); } catch (x) { rate(x); b.disabled = false; b.textContent = 'Utiliser Gemini'; } }; z.append(f);
+    f.onsubmit = async e => { e.preventDefault(); const b = q('#g-poser', f), k = q('#g-cle', f).value.trim(); if (!k) return avis('Colle ta clé Gemini.'); b.disabled = true; b.textContent = 'Je demande à Google…'; try { const garde = await studio.gemini(k); E.reg.aGemini = true; await prendre('gemini'); if (garde === false) avis(PASSAGE); } catch (x) { rate(x); b.disabled = false; b.textContent = 'Utiliser Gemini'; } }; z.append(f);
   };
   // Claude et ChatGPT se branchent pareil : on installe, on se connecte chez eux, on monte
   const entrerChatGPT = async () => { entre = true; peindre(); try { if (await studio.entrerChatGPT()) { await verifierChatGPT(); avis('ChatGPT est connecté.'); if (!etatIA().ok) await prendre('chatgpt'); } } finally { entre = false; if (vivant) tout(); } };
@@ -229,7 +230,7 @@ pages.claude = async ou => {
     if (!debut && !entre && avant === false && E[k]?.connecte) { avis(`${IAS[k].nom} est connecté.`); if (!E.reg.ia) await regler({ ia: k }); } if (!vivant) return; if (E.claude?.connecte && E.reg.ia === 'claude') proposerImport(); tout(); dessinerMenu('claude'); clearTimeout(tic); if (E[vu] && !E[vu].connecte) tic = setTimeout(suivre, 4000);
   };
   ouvrir(vu, !!ou); tout(); suivre(true).catch(rate); lireCompteur().then(() => vivant && (compte(), cartes(), q('.conseil', n).replaceWith(el(conseil()))));
-  q('#creer', n).onclick = () => studio.site('cles'); q('#poser', n).onclick = async () => { try { const k = q('#cle', n).value.trim(); if (k) { if (!/^sk-ant-/.test(k)) return avis("Une clé Anthropic commence par « sk-ant- »."); await studio.cle(k); E.reg.aUneCle = true; } if (!E.reg.aUneCle) return avis('Colle ta clé API.'); await regler({ ia: 'cle' }); q('#cle', n).value = ''; avis('Ta clé est protégée sur cet ordinateur.'); tout(); dessinerMenu(); } catch (e) { rate(e); } };
+  q('#creer', n).onclick = () => studio.site('cles'); q('#poser', n).onclick = async () => { let mot = 'Ta clé est protégée sur cet ordinateur.'; try { const k = q('#cle', n).value.trim(); if (k) { if (!/^sk-ant-/.test(k)) return avis("Une clé Anthropic commence par « sk-ant- »."); if (await studio.cle(k) === false) mot = PASSAGE; E.reg.aUneCle = true; } if (!E.reg.aUneCle) return avis('Colle ta clé API.'); await regler({ ia: 'cle' }); q('#cle', n).value = ''; avis(mot); tout(); dessinerMenu(); } catch (e) { rate(e); } };
 };
 
 // ---------------------------------------------------------------- réglages
