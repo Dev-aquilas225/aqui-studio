@@ -127,6 +127,10 @@ Lire un lien demande [yt-dlp](https://github.com/yt-dlp/yt-dlp), un outil libre 
 | `src/ui/motion/styles.js`, `variante.js` | les neuf styles animés, et ceux qu'on en tire |
 | `src/ui/motion/regles.js` | ce qu'on demande à l'IA pour écrire les scènes, et les garde-fous |
 | `src/ui/motion/page.js`, `studio.js`, `mes-styles.js` | la page Motion design, son éditeur, ses styles |
+| `src/ui/motion/dessin.js`, `copie.js`, `endirect.js` | quand aucun modèle ne ressemble à la vidéo : l'IA écoute la vidéo, dessine le style en code, compare plan par plan avec l'original, se corrige |
+| `src/ui/ecoute.js` | écouter une voix sur l'ordinateur : chaque mot, avec son moment |
+| `src/ui/motion/enclos.html`, `enclos.js`, `travail.js`, `libre.js` | l'enclos où ce code tourne : sans réseau, sans fichiers, sans accès à l'app |
+| `src/ui/motion/encre.js` | le moteur 3D de ces dessins : formes, caméra à l'œil rond, trait d'encre |
 | `src/service.js` | parler au serveur |
 
 Essais : `npm test`, puis `npm run essai`.

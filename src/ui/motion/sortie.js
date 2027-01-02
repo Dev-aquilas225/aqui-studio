@@ -1,17 +1,19 @@
 // Une vidéo animée, du son au fichier : la voix et les effets posés à leur place, la musique dessous, puis chaque image dessinée et rangée.
 import * as M from '../vendor/mediabunny.mjs'; import * as S from '../silences.js';
 import { SR, IPS, Arret, mixer, lireMusique, lireVoix, versFichier, ecritAac, ecrireImage, url } from '../medias.js';
-import { composer, dessiner, preparer, nettoyer, DECORS } from './film.js';
+import { composer, dessiner, preparer, nettoyer, DECORS } from './film.js'; import { cadrer } from './libre.js';
 export { IPS };
 
 const lues = new Map(); // les voix déjà lues : { son, act }
 export async function lireBout(id, nom) { const k = id + '/' + nom; if (!lues.has(k)) lues.set(k, lireVoix(id, nom).then(({ son }) => ({ son, act: S.voixActive(S.energie(son, SR)) })).catch(e => { lues.delete(k); throw e; })); return lues.get(k); }
 export const oublierVoix = () => lues.clear();
+/// Un style dessiné par l'IA rend ses images depuis son enclos : à l'export, on attend la bonne
+export const pret = async (film, t, ech) => { if (film.libre) { film.exact = true; await cadrer(film, t, ech); } };
 
 /// Le projet devient un film prêt à dessiner. images : ses photos et son logo, déjà lus
 export function filmDe(m, images = {}, exact) {
-  const scenario = nettoyer(m.scenario, { style: m.style }); scenario.style = m.style; // une scène vide attend d'être remplie : le film passe à la suivante
-  const gardees = m.scenario.scenes.map((s, i) => ({ s, i })).filter(({ s }) => nettoyer({ scenes: [s] }).scenes.length), voix = gardees.some(({ s }) => s.voix) ? { scenes: gardees.map(({ s }) => s.voix ? { d: s.voix.d + 0.15, mots: s.voix.mots } : null) } : undefined;
+  const scenario = nettoyer(m.scenario, { style: m.style, propre: m.propre }); scenario.style = m.style; // une scène vide attend d'être remplie : le film passe à la suivante
+  const gardees = m.scenario.scenes.map((s, i) => ({ s, i })).filter(({ s }) => nettoyer({ scenes: [s] }, { propre: m.propre }).scenes.length), voix = gardees.some(({ s }) => s.voix) ? { scenes: gardees.map(({ s }) => s.voix ? { d: s.voix.d + 0.15, mots: s.voix.mots } : null) } : undefined;
   const f = composer(scenario, { format: m.format, marque: { nom: m.marque?.nom, lien: m.marque?.lien, logo: m.marque?.logo }, couleur: m.couleur, propre: m.propre, legendes: m.legendes, effets: m.effets !== false, voix, images: { ...DECORS, ...images }, exact }); f.rangs = gardees.map(({ i }) => i); f.bouts = gardees.map(({ s }) => s.voix ?? null); return f;
 }
 /// Là où personne ne parle, la musique remonte doucement, puis elle se remet dessous
@@ -33,7 +35,7 @@ export async function sortirFilm({ id, m, images, avance, arret, nom = 'final.mp
     f = await versFichier(id, 'prise-' + nom); out = new M.Output({ format: new M.Mp4OutputFormat({ fastStart: false }), target: f.cible }); const toile = new OffscreenCanvas(film.W, film.H), ctx = toile.getContext('2d', { alpha: false }), aac = await ecritAac({ numberOfChannels: 2, sampleRate: SR, bitrate: 192000 });
     const vs = new M.CanvasSource(toile, { codec: 'avc', bitrate: 12e6, keyFrameInterval: 2, latencyMode: 'quality' }), as = new M.AudioSampleSource({ codec: aac ? 'aac' : 'opus', bitrate: 192000 }); out.addVideoTrack(vs, { frameRate: IPS }); out.addAudioTrack(as); await out.start(); let pa = 0;
     for (let i = 0; i < N; i++) {
-      if (arret?.aborted) throw new Arret(); dessiner(ctx, film, i / IPS); const fa = i === N - 1 ? L.length : Math.min(L.length, Math.round((i + 1) / IPS * SR)); // le son avance avec l'image
+      if (arret?.aborted) throw new Arret(); await pret(film, i / IPS); dessiner(ctx, film, i / IPS); const fa = i === N - 1 ? L.length : Math.min(L.length, Math.round((i + 1) / IPS * SR)); // le son avance avec l'image
       if (fa > pa && (i % 15 === 14 || i === N - 1)) { const d = new Float32Array((fa - pa) * 2); d.set(L.subarray(pa, fa)); d.set(R.subarray(pa, fa), fa - pa); const a = new M.AudioSample({ data: d, format: 'f32-planar', numberOfChannels: 2, sampleRate: SR, timestamp: pa / SR }); await as.add(a); a.close(); pa = fa; }
       await vs.add(i / IPS, 1 / IPS); if (i % 6 === 0) { avance?.(i / N); if (i % 30 === 0) await new Promise(r => setTimeout(r)); }
     }
@@ -46,9 +48,9 @@ export async function extraitMotion(c, { de = 0, long = 8 } = {}) {
   try {
     const cible = new M.BufferTarget(), toile = new OffscreenCanvas(W, H), ctx = toile.getContext('2d', { alpha: false }), aac = await ecritAac({ numberOfChannels: 2, sampleRate: SR, bitrate: 192000 }); out = new M.Output({ format: new M.Mp4OutputFormat({ fastStart: 'in-memory' }), target: cible });
     const vs = new M.CanvasSource(toile, { codec: 'avc', bitrate: 1.6e6, keyFrameInterval: 2, latencyMode: 'quality' }), as = new M.AudioSampleSource({ codec: aac ? 'aac' : 'opus', bitrate: 96000 }); ctx.scale(W / film.W, H / film.H); out.addVideoTrack(vs, { frameRate: IPS }); out.addAudioTrack(as); await out.start();
-    for (let i = 0; i < N; i++) { dessiner(ctx, film, de + i / IPS); const fa = i === N - 1 ? n : Math.round((i + 1) / IPS * SR); if (i % 15 === 14 || i === N - 1) { const d = new Float32Array((fa - pa) * 2); d.set(voies[0].subarray(pa, fa)); d.set(voies[1].subarray(pa, fa), fa - pa); const s = new M.AudioSample({ data: d, format: 'f32-planar', numberOfChannels: 2, sampleRate: SR, timestamp: pa / SR }); await as.add(s); s.close(); pa = fa; } await vs.add(i / IPS, 1 / IPS); }
+    for (let i = 0; i < N; i++) { await pret(film, de + i / IPS, ech); dessiner(ctx, film, de + i / IPS); const fa = i === N - 1 ? n : Math.round((i + 1) / IPS * SR); if (i % 15 === 14 || i === N - 1) { const d = new Float32Array((fa - pa) * 2); d.set(voies[0].subarray(pa, fa)); d.set(voies[1].subarray(pa, fa), fa - pa); const s = new M.AudioSample({ data: d, format: 'f32-planar', numberOfChannels: 2, sampleRate: SR, timestamp: pa / SR }); await as.add(s); s.close(); pa = fa; } await vs.add(i / IPS, 1 / IPS); }
     await out.finalize(); fini = true; return new Uint8Array(cible.buffer);
   } finally { if (!fini && out && out.state !== 'pending') await out.cancel().catch(() => {}); }
 }
 /// L'image qui représente la vidéo : la fin de sa première scène, quand tout est en place
-export async function vignette(id, m, images) { await preparer(); const f = filmDe(m, images); if (!f.scenes.length) return; const c = new OffscreenCanvas(f.W, f.H), x = f.scenes[0]; dessiner(c.getContext('2d', { alpha: false }), f, x.a + x.d * 0.8); await ecrireImage(id, 'miniature.jpg', c); }
+export async function vignette(id, m, images) { await preparer(); const f = filmDe(m, images); if (!f.scenes.length) return; const c = new OffscreenCanvas(f.W, f.H), x = f.scenes[0]; await pret(f, x.a + x.d * 0.8); dessiner(c.getContext('2d', { alpha: false }), f, x.a + x.d * 0.8); await ecrireImage(id, 'miniature.jpg', c); }

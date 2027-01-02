@@ -7,7 +7,7 @@ export const choixDe = s => s.perso || s.auteur !== 'Aquilas Dev' || !Object.has
 export const lequel = id => { if (Object.hasOwn(STYLES, id ?? '')) return { style: id }; const v = E.anims.find(v => v.id === id); return v ? { style: v.base, propre: v } : { style: 'cahier' }; };
 export const nomDe = c => c.propre?.nom ?? STYLES[c.style].nom, idDe = c => c.propre?.id ?? c.style;
 /// Ce qu'on montre d'un style : son propre déroulé s'il en a un, sinon l'exemple de son modèle
-export const scenesDe = c => c.propre?.deroule?.length ? c.propre.deroule.filter(k => MODELES[k]).map(k => ({ type: k, ...MODELES[k] })) : EXEMPLES[c.style].scenes;
+export const scenesDe = c => c.propre?.libre ? c.propre.libre.exemple : c.propre?.deroule?.length ? c.propre.deroule.filter(k => MODELES[k]).map(k => ({ type: k, ...MODELES[k] })) : EXEMPLES[c.style].scenes;
 const enFilm = (c, format, { scenes, exact, effets } = {}) => filmDe({ ...c, format, scenario: { scenes: scenes ?? scenesDe(c) }, marque: { nom: 'Ta marque' }, effets }, {}, exact);
 export const exemple = (c, format, o) => { const f = enFilm(c, format, o); return f.scenes.length ? f : enFilm({ ...c }, format, { scenes: EXEMPLES[c.style].scenes }); };
 

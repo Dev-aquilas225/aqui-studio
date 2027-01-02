@@ -1,5 +1,5 @@
 // Le relevé d'une vidéo copiée : ce qui permet de vérifier la copie une fois la vidéo effacée. Il reste sur cet ordinateur, il ne part jamais avec le style.
-import * as M from './vendor/mediabunny.mjs'; import { SR } from './effets.js'; import { nettoyerFond, nommerFond } from './fond.js';
+import { SCENES_MAX } from './motion/libres.js'; import * as M from './vendor/mediabunny.mjs'; import { SR } from './effets.js'; import { nettoyerFond, nommerFond } from './fond.js';
 const b64 = u => { let s = ''; for (let i = 0; i < u.length; i += 8192) s += String.fromCharCode(...u.subarray(i, i + 8192)); return btoa(s); };
 const force = (x, a, b) => { let s = 0; a = Math.max(0, Math.round(a * SR)); b = Math.min(x.length, Math.round(b * SR)); for (let i = a; i < b; i++) s += x[i] * x[i]; return b > a ? Math.sqrt(s / (b - a)) : 1; };
 /// Un petit WAV mono : un échantillon sur k, au même volume que les autres
@@ -22,7 +22,7 @@ const nb = (v, a, b) => Number.isFinite(v) ? Math.min(b, Math.max(a, v)) : a, li
 /// Un relevé relu du disque : chaque valeur est vérifiée, comme pour un style
 export function nettoyerReleve(r) {
   if (!r || typeof r !== 'object' || !(r.etudie > 0)) return null; const d = nb(r.etudie, 0.1, 60), temps = (l, n) => liste(l, n).filter(t => Number.isFinite(t) && t >= 0 && t <= d), f = r.fond && nettoyerFond(r.fond.recette);
-  return { duree: nb(r.duree, 0.1, 1e5), etudie: d, debout: r.debout !== false, gris: nb(r.gris, 0, 1), coupes: temps(r.coupes, 400), images: liste(r.images, 8).map(x => code(x, 2e5)).filter(Boolean), fond: f ? { id: txt(r.fond.id, 60), nom: nommerFond(f), recette: f, extrait: code(r.fond.extrait, 6e5) } : null,
+  return { duree: nb(r.duree, 0.1, 1e5), etudie: d, debout: r.debout !== false, gris: nb(r.gris, 0, 1), coupes: temps(r.coupes, 400), images: liste(r.images, 8).map(x => code(x, 2e5)).filter(Boolean), moments: temps(r.moments, 8), fond: f ? { id: txt(r.fond.id, 60), nom: nommerFond(f), recette: f, extrait: code(r.fond.extrait, 6e5) } : null,
     entendus: liste(r.entendus, 4).filter(e => ['coupe', 'texte', 'titre', 'moment'].includes(e?.ou) && ['refait', 'connu', 'proche', 'perdu'].includes(e.etat)).map(e => ({ ou: e.ou, etat: e.etat, id: e.etat !== 'perdu' ? txt(e.id, 60) : null, fidele: nb(e.fidele, 0, 1), quand: temps(e.quand, 200), extrait: code(e.extrait, 3e5) })),
-    vus: liste(r.vus, 14).map(x => ({ reglage: txt(x?.reglage, 20), vu: txt(x?.vu, 90), note: ['pareil', 'proche', 'absent'].includes(x?.note) ? x.note : 'proche' })).filter(x => x.vu), manque: txt(r.manque, 260), ...Array.isArray(r.temoin) && r.temoin.length ? { temoin: r.temoin.filter(x => x && typeof x === 'object').slice(0, 14) } : {}, depart: r.depart && typeof r.depart === 'object' ? r.depart : {} };
+    vus: liste(r.vus, 14).map(x => ({ reglage: txt(x?.reglage, 20), vu: txt(x?.vu, 90), note: ['pareil', 'proche', 'absent'].includes(x?.note) ? x.note : 'proche', ...txt(x?.quoi, 24) ? { quoi: txt(x.quoi, 24), fait: txt(x?.fait, 90) } : {} })).filter(x => x.vu), manque: txt(r.manque, 260), ...Array.isArray(r.temoin) && r.temoin.length ? { temoin: r.temoin.filter(x => x && typeof x === 'object').slice(0, SCENES_MAX) } : {}, ...Number.isFinite(r.note) ? { note: nb(r.note, 0, 10) } : {}, depart: r.depart && typeof r.depart === 'object' ? r.depart : {} };
 }

@@ -95,13 +95,13 @@ pages.prise = prise; async function prise() {
 let enCours; studio.quand('souris', p => enCours?.p.souris(p)); studio.quand('commande', k => enCours?.[k === 'pause' ? 'pause' : 'stop']());
 async function tourner(p) {
   const n = el(`<div class="attente" style="height:100%"><div id="barre" style="width:300px"><i id="point"></i><b>0:00</b><button id="pause" aria-label="Pause">${icone('pause')}</button><button id="stop" aria-label="Terminer">${icone('stop')}</button></div></div>`);
-  ecran(['<h1>Ça tourne</h1>'], n, undefined, true); let tic, panne;
+  ecran(['<h1>Ça tourne</h1>'], n, undefined, true); document.body.classList.add('tourne'); let tic, panne;
   await new Promise(async (ok, non) => {
     const dire = () => { const t = p.temps; q('b', n).textContent = duree(t); studio.etatBarre({ t, pause: !!p.pauseA }); };
     enCours = { p, pause: () => { const x = p.pause(); document.body.classList.toggle('en-pause', x); q('#pause', n).innerHTML = icone(x ? 'lecture' : 'pause'); dire(); }, stop: () => { enCours = null; ok(); } };
     q('#pause', n).onclick = () => enCours?.pause(); q('#stop', n).onclick = () => enCours?.stop();
     try { await p.demarrer(e => { panne = e; enCours?.stop(); }); await studio.barre(true); tic = setInterval(dire, 250); } catch (e) { enCours = null; non(e); }
-  }).finally(() => { clearInterval(tic); document.body.classList.remove('en-pause'); studio.barre(false); });
+  }).finally(() => { clearInterval(tic); document.body.classList.remove('en-pause', 'tourne'); studio.barre(false); });
   const w = voile('Je range ta prise');
   try { const x = await p.arreter(), { id: _, fichiers, ...projet } = await studio.lire(p.id); await studio.garder(p.id, { ...projet, ...x }); await finir(p.id, w.avance); } finally { w.fin(); }
   if (panne) avis('La prise a été arrêtée, mais tout est gardé.'); await montage(p.id);

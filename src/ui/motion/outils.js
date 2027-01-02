@@ -77,7 +77,8 @@ export function ecrire(c, mise, x, y, { t = 99, quand = i => i * 0.12, facon = '
   })); c.restore();
 }
 /// Un petit texte sur une ligne, réduit s'il dépasse
-export function mot(c, s, x, y, { police, taille, couleur, align = 'left', max = Infinity, o = 1 }) { if (o <= 0) return 0; c.save(); regler(c, police, taille); let w = c.measureText(s).width; if (w > max) { regler(c, police, taille * max / w); w = max; } c.globalAlpha *= borne(o); c.fillStyle = couleur; c.textAlign = align; c.fillText(s, x, y); c.restore(); return w; }
+const COTES = { gauche: 'left', centre: 'center', milieu: 'center', droite: 'right' };
+export function mot(c, s, x, y, { police, taille, couleur, align = 'left', max = Infinity, o = 1, contour }) { if (o <= 0) return 0; c.save(); regler(c, police, taille); let w = c.measureText(s).width; if (w > max) { regler(c, police, taille * max / w); w = max; } c.globalAlpha *= borne(o); c.textAlign = COTES[align] ?? align; if (contour?.ep > 0) { c.lineJoin = 'round'; c.lineWidth = contour.ep * 2; c.strokeStyle = contour.couleur ?? '#000000'; c.strokeText(s, x, y); } c.fillStyle = couleur; c.fillText(s, x, y); c.restore(); return w; }
 export const largeur = (s, police, taille) => { regler(mesureur, police, taille); return mesureur.measureText(s).width; };
 /// « 99 % », « 12 300 F », « +30 % » : le nombre monte, le reste ne bouge pas
 export function compter(s, p) { return String(s).replace(/\d[\d\u00a0\u202f .]*(?:,\d+)?/, n => { const fin = /[ \u00a0\u202f.]$/.exec(n)?.[0] ?? '', k = n.slice(0, n.length - fin.length), dec = /,(\d+)$/.exec(k)?.[1].length ?? 0, v = Number(k.replace(/[\s\u00a0\u202f.]/g, '').replace(',', '.')); if (!Number.isFinite(v) || v > 1e13) return n; return (v * p).toLocaleString('fr-FR', { minimumFractionDigits: dec, maximumFractionDigits: dec, useGrouping: /\d[ \u00a0\u202f.]\d/.test(k) }).replace(/\u202f/g, '\u00a0') + fin; }); }

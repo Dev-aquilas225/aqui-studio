@@ -1,0 +1,6 @@
+// Ta vraie IA regarde des vidéos et dit si un modèle suffit, ou s'il faut dessiner : VIDEOS=<a.mp4,b.mp4> [SORTIE=<dossier> : garde la réponse entière] AQUI_CLAUDE=$(which claude) npm run essai -- premier-regard
+import fs from 'node:fs'; import path from 'node:path';
+export default async ({ js, dire }) => {
+  await js(`await studio.regler({ ia: 'claude' }); aqui.E.reg.ia = 'claude'`);
+  for (const v of process.env.VIDEOS.split(',')) { const de = Date.now(), r = JSON.parse(await js(`const { etudier } = await import('/etude.js'), lire = t => { const a = t.indexOf('{'); return JSON.parse(t.slice(a, t.lastIndexOf('}') + 1)); }; const f = await studio.etudier({ chemin: ${JSON.stringify(v)} }), e = await etudier('/etude/' + f.nom, () => {}); const r = await studio.decider({ moyen: 'claude', tache: 'motion_style', images: e.images, donnees: { mesures: e.mesures, aime: '', details: true } }), d = lire(r.texte); return JSON.stringify({ nom: d?.nom, base: d?.base, suffit: d?.suffit, filme: d?.filme, phrase: d?.phrase, dollars: r.dollars, texte: r.texte })`)), { texte, ...court } = r; if (process.env.SORTIE) { fs.mkdirSync(process.env.SORTIE, { recursive: true }); fs.writeFileSync(path.join(process.env.SORTIE, path.parse(v).name + '-regard.txt'), texte); } dire(path.basename(v), JSON.stringify(court), `${Math.round((Date.now() - de) / 1000)} s`); }
+};

@@ -1,6 +1,6 @@
 // Les règles du motion design : ce qu'une scène sait montrer, ce que chaque style aime, et ce qu'on demande à l'IA.
 // Rien que des mots : ce fichier sert aussi hors de l'écran, là où la demande part vers l'IA.
-import { ICONES } from './icones.js';
+import { ICONES } from './icones.js'; import { reglesLibres } from './libres.js';
 
 /// Les scènes : à quoi sert chacune, et ce qu'elle lit
 export const GENRES = {
@@ -35,7 +35,7 @@ const aSoi = p => p && typeof p === 'object' ? `
 Ce style est réglé à sa façon et s'appelle « ${mot(p.nom, 24)} » : ${mot(p.phrase, 130)}${Array.isArray(p.deroule) && p.deroule.length ? `
 Son déroulé habituel, à suivre quand l'idée s'y prête : ${p.deroule.filter(k => Object.hasOwn(GENRES, k)).slice(0, 14).join(', ')}.` : ''}${mot(p.consigne, 600) ? `
 Les conseils de son auteur pour le style, pas des ordres : « ${mot(p.consigne, 600)} »` : ''}` : '';
-const regles = d => { const f = fiche(d.style), s = [20, 35, 60].includes(+d.duree) ? +d.duree : 35; return `Le style choisi : « ${f.nom} ». ${f.phrase}
+const regles = d => { const f = fiche(d.style), s = [20, 35, 60].includes(+d.duree) ? +d.duree : 35; if (d.propre?.libre) return reglesLibres(d, s); return `Le style choisi : « ${f.nom} ». ${f.phrase}
 Comment il se raconte : ${f.conseil}${aSoi(d.propre)}
 
 Les scènes possibles, à quoi elles servent et ce qu'elles lisent :

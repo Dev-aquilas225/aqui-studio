@@ -76,7 +76,7 @@ function faute(e, retour) {
   console.error('ChatGPT :', k, m.slice(0, 300)); return "ChatGPT n'a pas fini sa réponse. Réessaie.";
 }
 
-export async function parChatGPT({ texte, images, systeme, vide, suivre, arret, minutes = 5 }) {
+export async function parChatGPT({ texte, images, systeme, vide, suivre, arret, minutes = 5, effort = 'medium' }) {
   const cwd = fs.mkdtempSync(path.join(vide, 'aqui-ia-')); let c, t, stop; // dossier vide : il ne voit aucun autre fichier
   try {
     let finir, ecrit = '', bon = '', panne, retour; const fin = new Promise(ok => { finir = ok; }), coupe = new Promise((_, non) => { stop = () => non(new Error('Arrêté.')); t = setTimeout(() => non(new Error(`L'IA n'a pas répondu en ${minutes} minutes.`)), minutes * 60000); }); coupe.catch(() => {});
@@ -88,7 +88,7 @@ export async function parChatGPT({ texte, images, systeme, vide, suivre, arret, 
     const modeles = (await vite(c.dem('model/list', { limit: 50 }))).data ?? [], voit = modeles.filter(m => !m.hidden && (m.inputModalities ?? ['image']).includes('image')), m = voit.find(x => x.isDefault) ?? voit[0]; if (!m) throw new Error("Ton compte ChatGPT n'ouvre aucun modèle ici. Mets ChatGPT à jour, puis réessaie.");
     const siens = Object.keys((await vite(c.dem('config/read', { includeLayers: false }).catch(() => ({})))).config?.mcp_servers ?? {}); // ses propres outils restent éteints pendant le montage
     const fil = await vite(c.dem('thread/start', { model: m.model, cwd, ephemeral: true, approvalPolicy: 'never', sandbox: 'read-only', baseInstructions: systeme, config: { mcp_servers: Object.fromEntries(siens.map(k => [k, { enabled: false }])) } }).catch(e => { throw new Error(faute({ message: e.message })); }));
-    await vite(c.dem('turn/start', { threadId: fil.thread.id, model: m.model, effort: 'medium', input: [...images.map(x => ({ type: 'image', url: `data:image/jpeg;base64,${x}` })), { type: 'text', text: texte }] }, 60000).catch(e => { throw new Error(faute({ message: e.message })); }));
+    await vite(c.dem('turn/start', { threadId: fil.thread.id, model: m.model, effort, input: [...images.map(x => ({ type: 'image', url: `data:image/jpeg;base64,${x}` })), { type: 'text', text: texte }] }, 60000).catch(e => { throw new Error(faute({ message: e.message })); }));
     const r = await vite(fin); if (r.status === 'completed' && (bon || ecrit).trim()) return { texte: bon || ecrit }; if (r.status === 'outil') throw new Error("ChatGPT a voulu faire autre chose que ton montage. Réessaie.");
     const e = r.error ?? panne; if (e && !retour && /usage/i.test(JSON.stringify(e))) retour = (await c.dem('account/rateLimits/read', {}, 5000).catch(() => null))?.rateLimits?.primary?.resetsAt; throw new Error(faute(e, retour));
   } finally { clearTimeout(t); arret?.removeEventListener('abort', stop); c?.fermer(); try { fs.rmSync(cwd, { recursive: true, force: true, maxRetries: 3 }); } catch {} }

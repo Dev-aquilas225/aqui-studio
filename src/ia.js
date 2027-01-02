@@ -1,10 +1,12 @@
 // Les décisions de montage, en un seul appel. L'IA reçoit du texte et de petites images, jamais la vidéo ni le son.
 import { spawn, execFile } from 'node:child_process'; import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path';
-import { createRequire } from 'node:module'; import { fileURLToPath } from 'node:url'; import { parChatGPT } from './codex.js';
+import { createRequire } from 'node:module'; import { fileURLToPath } from 'node:url'; import { parChatGPT } from './codex.js'; import { SYSTEME_DESSIN } from './ui/motion/dessin.js';
 const module_ = createRequire(path.join(globalThis.depart?.base ?? path.join(path.dirname(fileURLToPath(import.meta.url)), '..'), 'package.json'))('@anthropic-ai/sdk'), Anthropic = module_.default ?? module_; // toujours celui de l'installateur, même après une mise à jour
 
 export const MODELE = 'claude-sonnet-5-6';
-const SYSTEME = 'Tu es monteur vidéo. Tu réponds en JSON valide, sans texte autour.';
+const SYSTEME = 'Tu es monteur vidéo. Tu réponds en JSON valide, sans texte autour.', COURT = { modele: MODELE, systeme: SYSTEME, effort: 'medium', minutes: 5, jetons: 16000 };
+/// Dessiner un style de zéro demande le meilleur modèle, et du temps
+export const LONG = { modele: 'claude-opus-5-6', systeme: SYSTEME_DESSIN, effort: 'high', minutes: 25, jetons: 128000 }, longue = tache => ({ ...LONG, ...globalThis.depart?.ESSAI && process.env.AQUI_LONG ? JSON.parse(process.env.AQUI_LONG)[tache] : {} }); // AQUI_LONG : comparer des réglages, dans un essai seulement
 const WIN = process.platform === 'win32';
 
 let bin0;
@@ -29,18 +31,18 @@ const enClair = t => /not logged in|\/login|authenticat|invalid api key|oauth/i.
 const image = b64 => ({ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: b64 } });
 
 let sansDirect = false; // un Claude Code trop ancien ne sait pas écrire au fil de l'eau : le montage marche quand même, tout arrive à la fin
-async function parClaudeCode(texte, images, vide, suivre, arret) {
-  const flux = suivre && !sansDirect; try { return await unAppel(texte, images, vide, flux ? suivre : null, arret); } catch (e) { if (!flux || !/include-partial-messages/.test(e.message)) throw e; sansDirect = true; return unAppel(texte, images, vide, null, arret); }
+async function parClaudeCode(texte, images, vide, suivre, arret, F) {
+  const flux = suivre && !sansDirect; try { return await unAppel(texte, images, vide, flux ? suivre : null, arret, F); } catch (e) { if (F.modele !== MODELE && /model/i.test(e.message) && !/limit/i.test(e.message)) return parClaudeCode(texte, images, vide, suivre, arret, { ...F, modele: MODELE }); /* cet abonnement n'ouvre pas le grand modèle */ if (!flux || !/include-partial-messages/.test(e.message)) throw e; sansDirect = true; return unAppel(texte, images, vide, null, arret, F); }
 }
-async function unAppel(texte, images, vide, suivre, arret) {
+async function unAppel(texte, images, vide, suivre, arret, F) {
   const bin = await trouverClaude(); if (!bin) throw new Error("Claude Code n'est pas installé sur cet ordinateur.");
   const cwd = fs.mkdtempSync(path.join(vide, 'aqui-ia-')); // dossier vide : Claude ne voit aucun autre fichier
   try {
     return await new Promise((ok, non) => {
-      const p = spawn(...avec(bin, ['-p', '--model', MODELE, '--effort', 'medium', '--tools', '', '--strict-mcp-config', '--setting-sources', '', '--disable-slash-commands', '--no-session-persistence',
-        '--system-prompt', SYSTEME, '--input-format', 'stream-json', '--output-format', 'stream-json', '--verbose', ...suivre ? ['--include-partial-messages'] : []]), { cwd, windowsHide: true });
+      const p = spawn(...avec(bin, ['-p', '--model', F.modele, '--effort', F.effort, '--tools', '', '--strict-mcp-config', '--setting-sources', '', '--disable-slash-commands', '--no-session-persistence',
+        '--system-prompt', F.systeme, '--input-format', 'stream-json', '--output-format', 'stream-json', '--verbose', ...suivre ? ['--include-partial-messages'] : []]), { cwd, windowsHide: true });
       let reste = '', ecrit = '', r, err = ''; const ligne = l => { if (l[0] !== '{') return; let d; try { d = JSON.parse(l); } catch { return; } if (d.type === 'result') r = d; const e = d.type === 'stream_event' ? d.event : null; if (e?.type === 'message_start') ecrit = ''; else if (e?.delta?.type === 'text_delta') suivre?.(ecrit += e.delta.text); };
-      const t = setTimeout(() => { p.kill(); non(new Error("L'IA n'a pas répondu en 5 minutes.")); }, 300000); if (arret?.aborted) p.kill(); arret?.addEventListener('abort', () => p.kill());
+      const t = setTimeout(() => { p.kill(); non(new Error(`L'IA n'a pas répondu en ${F.minutes} minutes.`)); }, F.minutes * 60000); if (arret?.aborted) p.kill(); arret?.addEventListener('abort', () => p.kill());
       p.stdout.setEncoding('utf8').on('data', d => { const l = (reste + d).split('\n'); reste = l.pop(); l.forEach(ligne); }); p.stderr.on('data', d => err += d);
       p.on('error', e => { clearTimeout(t); non(e); });
       p.on('close', () => {
@@ -52,12 +54,12 @@ async function unAppel(texte, images, vide, suivre, arret) {
   } finally { try { fs.rmSync(cwd, { recursive: true, force: true, maxRetries: 3 }); } catch {} }
 }
 
-async function parCle(texte, images, cle, options = {}, suivre, arret) {
+async function parCle(texte, images, cle, options = {}, suivre, arret, F) {
   if (!cle) throw new Error('Ajoute ta clé API dans « Mon IA ».');
   const client = new Anthropic({ apiKey: cle, ...options });
   let r;
   try {
-    let ecrit = ''; const flux = client.beta.messages.stream({ model: MODELE, max_tokens: 16000, system: SYSTEME, output_config: { effort: 'medium' }, betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default',
+    let ecrit = ''; const flux = client.beta.messages.stream({ model: F.modele, max_tokens: F.jetons, system: F.systeme, output_config: { effort: F.effort }, betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default',
       messages: [{ role: 'user', content: [...images.map(image), { type: 'text', text: texte }] }] }, { signal: arret }); if (suivre) flux.on('text', d => suivre(ecrit += d)); r = await flux.finalMessage();
   } catch (e) {
     if (arret?.aborted) throw new Error('Arrêté.');
@@ -69,7 +71,7 @@ async function parCle(texte, images, cle, options = {}, suivre, arret) {
   if (r.stop_reason === 'refusal') throw new Error("L'IA a refusé cette demande.");
   if (r.stop_reason === 'max_tokens') throw new Error("La réponse de l'IA est trop longue. Essaie avec une vidéo plus courte.");
   const u = r.usage, e = u.input_tokens + (u.cache_read_input_tokens ?? 0) + (u.cache_creation_input_tokens ?? 0);
-  return { texte: r.content.filter(b => b.type === 'text').map(b => b.text).join(''), dollars: (e * 2 + u.output_tokens * 10) / 1e6 };
+  return { texte: r.content.filter(b => b.type === 'text').map(b => b.text).join(''), dollars: (e * 2 + u.output_tokens * 10) * (F.modele === MODELE ? 1 : 2) / 1e6 };
 }
 
 // ---- Gemini, avec la clé de la personne. La même question, les mêmes petites images ; « store: false » : Google ne garde pas l'échange pour le relire plus tard avec l'app
@@ -99,15 +101,15 @@ export async function essayerGemini(cle, options) {
   const r = await joindre(`${chezGoogle(options)}/v1beta/models/${GEMINI}`, { headers: { 'x-goog-api-key': cle }, signal: AbortSignal.timeout(20000) }); if (!r.ok) throw fauteGemini(r.status, await r.json().catch(() => null));
 }
 
-async function parGemini(texte, images, cle, options, suivre, arret) {
+async function parGemini(texte, images, cle, options, suivre, arret, F) {
   if (!cle) throw new Error('Ajoute ta clé Gemini dans « Mon IA ».');
-  const trop = AbortSignal.timeout(300000), signal = arret ? AbortSignal.any([arret, trop]) : trop, attentes = options?.attentes ?? ATTENTES;
-  for (let i = 0; ; i++) try { return await unAppelGemini(texte, images, cle, options, suivre, signal); } catch (e) {
-    if (arret?.aborted) throw new Error('Arrêté.'); if (trop.aborted) throw new Error("L'IA n'a pas répondu en 5 minutes."); if (!e.encore || i >= attentes.length) throw e; await dormir(attentes[i], arret);
+  const trop = AbortSignal.timeout(F.minutes * 60000), signal = arret ? AbortSignal.any([arret, trop]) : trop, attentes = options?.attentes ?? ATTENTES;
+  for (let i = 0; ; i++) try { return await unAppelGemini(texte, images, cle, options, suivre, signal, F); } catch (e) {
+    if (arret?.aborted) throw new Error('Arrêté.'); if (trop.aborted) throw new Error(`L'IA n'a pas répondu en ${F.minutes} minutes.`); if (!e.encore || i >= attentes.length) throw e; await dormir(attentes[i], arret);
   }
 }
-async function unAppelGemini(texte, images, cle, options, suivre, signal) {
-  const r = await joindre(`${chezGoogle(options)}/v1beta/interactions`, { method: 'POST', signal, headers: { 'content-type': 'application/json', 'x-goog-api-key': cle }, body: JSON.stringify({ model: GEMINI, system_instruction: SYSTEME, stream: true, store: false, generation_config: { thinking_level: 'medium' },
+async function unAppelGemini(texte, images, cle, options, suivre, signal, F) {
+  const r = await joindre(`${chezGoogle(options)}/v1beta/interactions`, { method: 'POST', signal, headers: { 'content-type': 'application/json', 'x-goog-api-key': cle }, body: JSON.stringify({ model: GEMINI, system_instruction: F.systeme, stream: true, store: false, generation_config: { thinking_level: F.effort },
     input: [...images.map(data => ({ type: 'image', mime_type: 'image/jpeg', data })), { type: 'text', text: texte }] }) });
   if (!r.ok) throw fauteGemini(r.status, await r.json().catch(() => null));
   let ecrit = '', reste = '', fin = null; const lecteur = new TextDecoder(), ligne = l => {
@@ -121,4 +123,4 @@ async function unAppelGemini(texte, images, cle, options, suivre, signal) {
   return { texte: ecrit };
 }
 
-export const decider = ({ moyen, texte, images, cle, vide, options, suivre, arret }) => moyen === 'chatgpt' ? parChatGPT({ texte, images, systeme: SYSTEME, vide, suivre, arret }) : moyen === 'gemini' ? parGemini(texte, images, cle, options, suivre, arret) : moyen === 'cle' ? parCle(texte, images, cle, options, suivre, arret) : parClaudeCode(texte, images, vide, suivre, arret);
+export const decider = ({ moyen, texte, images, cle, vide, options, suivre, arret, long, F = long ? longue(long) : COURT }) => moyen === 'chatgpt' ? parChatGPT({ texte, images, systeme: F.systeme, effort: F.effort, minutes: F.minutes, vide, suivre, arret }) : moyen === 'gemini' ? parGemini(texte, images, cle, options, suivre, arret, F) : moyen === 'cle' ? parCle(texte, images, cle, options, suivre, arret, F) : parClaudeCode(texte, images, vide, suivre, arret, F);

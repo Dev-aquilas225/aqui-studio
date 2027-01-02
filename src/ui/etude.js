@@ -30,7 +30,8 @@ export async function etudier(adresse, avance = () => {}) {
     avance(0.88);
     const fins = coupes.length ? coupes.map(t => t + 0.45) : [], choisis = [...Array.from({ length: 10 }, (_, k) => 0.4 + k * (d - 1) / 9), ...(fins.length > 10 ? Array.from({ length: 10 }, (_, k) => fins[Math.floor(k * fins.length / 10)]) : fins)].filter(t => t < d - 0.1).sort((a, b) => a - b).filter((t, k, l) => !k || t - l[k - 1] > 0.15), images = [];
     for (let k = 0; k < choisis.length; k += 10) images.push(await plancheDe(v, choisis.slice(k, k + 10), { cols: 5, large: v.h > v.w ? 260 : 360, entier: true }));
-    const releve = { duree: +total.toFixed(1), etudie: +d.toFixed(1), debout: v.h > v.w, coupes, gris: +gris.toFixed(2), entendus, fond, images: await vignettes(v, Array.from({ length: 8 }, (_, k) => choisis[Math.floor((k + 0.5) * choisis.length / 8)]).filter((t, k, l) => t != null && t !== l[k - 1])) }; avance(1);
+    const moments = Array.from({ length: 8 }, (_, k) => choisis[Math.floor((k + 0.5) * choisis.length / 8)]).filter((t, k, l) => t != null && t !== l[k - 1]);
+    const releve = { duree: +total.toFixed(1), etudie: +d.toFixed(1), debout: v.h > v.w, coupes, gris: +gris.toFixed(2), entendus, fond, moments, images: await vignettes(v, moments) }; avance(1);
     return { releve, images, coupes, duree: total, sons: trouves, mesures: `durée ${total.toFixed(0)} s${total > d ? ' (60 premières secondes étudiées)' : ''} ; image ${v.h > v.w ? 'verticale' : 'horizontale'} ; ${coupes.length} coupes, soit une toutes les ${coupes.length ? (d / coupes.length).toFixed(1) : d.toFixed(0)} s ; ${Math.round(gris * 100)} % du temps en noir et blanc ou presque ; ${sons}.` };
   } finally { v.input.dispose(); }
 }

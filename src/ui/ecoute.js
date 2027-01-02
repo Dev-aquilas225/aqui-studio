@@ -1,0 +1,12 @@
+// Écouter une voix avec Whisper, sur l'ordinateur : chaque mot avec son moment. Le son ne sort jamais de la machine.
+import { mo } from './outils.js'; import * as V from './medias.js'; import * as S from './silences.js'; import { propre } from './oreille.js';
+export async function entendre(x, act, w) {
+  const par = S.paroles(act, S.energie(x, V.SR)), y = await V.pourWhisper(x), blocs = []; for (const [a, b] of par.flatMap(([a, b]) => { const r = []; for (; b - a > 25; a += 25) r.push([a, a + 25]); return [...r, [a, b]]; })) { const d = blocs.at(-1); if (d && b - d[0] < 25 && a - d[1] < 2.5) d[1] = b; else blocs.push([a, b]); } const morceaux = blocs.map(([a, b]) => { const d = Math.max(0, a - 0.15); return { debut: d, son: y.slice(Math.round(d * 16000), Math.round((b + 0.25) * 16000)) }; });
+  const essai = appareil => new Promise((ok, non) => { const f = new Worker('transcrire.js', { type: 'module' }); f.onerror = e => { f.terminate(); non(new Error(e.message || "L'écoute n'a pas démarré.")); }; f.onmessage = ({ data: m }) => { if (m.type === 'telechargement') { w.dire(m.fait < m.total * 0.999 ? `Téléchargement, ${mo(m.fait)}` : "L'aigle ouvre ses oreilles"); w.avance(m.fait / m.total); } else if (m.type === 'avance') { w.dire("L'aigle écoute ta voix"); w.avance(m.fait / m.total); } else { f.terminate(); m.type === 'fini' ? ok(m.mots) : non(new Error(m.message)); } }; f.postMessage({ morceaux, appareil }); });
+  const gpu = window.essaiSansGpu ? null : await navigator.gpu?.requestAdapter().catch(() => null); let l; try { l = await essai(gpu ? 'webgpu' : 'wasm'); } catch (e) { if (!gpu) throw e; l = await essai('wasm'); } return l.sort((a, b) => a.t - b.t);
+}
+/// Ce que dit une vidéo, phrase par phrase : [{ a, b, texte }], jusqu'à « fin » secondes
+export async function phrasesDe(adresse, fin, w = { dire() {}, avance() {} }) {
+  const v = await V.ouvrirVideo(adresse); let son; try { son = (await V.lireSon(v)).son; } finally { v.input.dispose(); } son = son.slice(0, Math.round(fin * V.SR)); const act = S.voixActive(S.energie(son, V.SR)), mots = await entendre(son, act, w), l = [];
+  for (const m of mots) { const d = l.at(-1); if (d && m.t - d.b < 0.6 && !/[.!?…]$/.test(d.texte) && d.texte.length < 90) { d.texte += (/^['’\-,.!?…]/.test(m.mot) ? '' : ' ') + m.mot; d.b = m.fin; } else l.push({ a: m.t, b: m.fin, texte: m.mot }); } return l.map(x => ({ ...x, texte: propre(x.texte, x.b - x.a) })).filter(x => x.texte);
+}

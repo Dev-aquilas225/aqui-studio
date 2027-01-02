@@ -1,13 +1,14 @@
 // Aqui Studio, côté système : fenêtres, fichiers, choix de l'écran, souris, IA. Rien ici ne dépend de Windows ou du Mac.
-import { app, BrowserWindow, desktopCapturer, dialog, globalShortcut, ipcMain, Menu, Notification, protocol, safeStorage, screen, session, shell, systemPreferences } from 'electron';
+import { app, BrowserWindow, desktopCapturer, dialog, globalShortcut, ipcMain, Menu, Notification, powerSaveBlocker, protocol, safeStorage, screen, session, shell, systemPreferences } from 'electron';
 import fs from 'node:fs'; import fsp from 'node:fs/promises'; import path from 'node:path'; import { Readable } from 'node:stream'; import { fileURLToPath, pathToFileURL } from 'node:url';
 import { execFile, spawn } from 'node:child_process';
-import * as ia from './ia.js'; import * as codex from './codex.js'; import { coffre } from './coffre.js'; import * as service from './service.js'; import * as maj from './maj.js'; import * as lecompte from './compte.js'; import * as trouver from './trouver.js'; import { CONSIGNES } from './ui/montage.js'; import { nettoyerRecette, empreinteDe } from './ui/effets.js'; import { nettoyerFond } from './ui/fond.js';
+import * as ia from './ia.js'; import * as codex from './codex.js'; import { coffre } from './coffre.js'; import * as service from './service.js'; import * as dessinCompte from './dessin-compte.js'; import * as maj from './maj.js'; import * as lecompte from './compte.js'; import * as trouver from './trouver.js'; import { CONSIGNES as MONTAGE } from './ui/montage.js'; import { CONSIGNES_DESSIN } from './ui/motion/dessin.js'; import { nettoyerRecette, empreinteDe } from './ui/effets.js'; import { nettoyerFond } from './ui/fond.js';
 
 const ICI = path.dirname(fileURLToPath(import.meta.url));
+const CONSIGNES = { ...MONTAGE, ...CONSIGNES_DESSIN };
 const MAC = process.platform === 'darwin', LINUX = process.platform === 'linux', { VERIF, ESSAI, version: VERSION, base: SOCLE } = globalThis.depart; // préparé par depart.js
 const DOSSIER = ESSAI ? path.join(ESSAI, 'videos') : path.join(app.getPath('videos'), 'Aqui Studio');
-const REGLAGES = path.join(app.getPath('userData'), 'reglages.json'), STYLES = path.join(app.getPath('userData'), 'styles.json'), ETUDE = path.join(app.getPath('userData'), 'etude'), RELEVES = path.join(app.getPath('userData'), 'releves'), MUSIQUES = path.join(DOSSIER, '_musiques'), FILMS = path.join(app.getPath('userData'), 'films'), PARTAGES = path.join(app.getPath('userData'), 'partages.json'), SONS = path.join(app.getPath('userData'), 'sons.json'), SONS_PUBLICS = path.join(app.getPath('userData'), 'sons-publics.json');
+const REGLAGES = path.join(app.getPath('userData'), 'reglages.json'), STYLES = path.join(app.getPath('userData'), 'styles.json'), ETUDE = path.join(app.getPath('userData'), 'etude'), DESSIN = path.join(app.getPath('userData'), 'dessin'), RELEVES = path.join(app.getPath('userData'), 'releves'), MUSIQUES = path.join(DOSSIER, '_musiques'), FILMS = path.join(app.getPath('userData'), 'films'), PARTAGES = path.join(app.getPath('userData'), 'partages.json'), SONS = path.join(app.getPath('userData'), 'sons.json'), SONS_PUBLICS = path.join(app.getPath('userData'), 'sons-publics.json');
 let fen, barre, source, souris;
 
 protocol.registerSchemesAsPrivileged([{ scheme: 'app', privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true, corsEnabled: true } }]);
@@ -17,17 +18,19 @@ app.on('second-instance', () => { if (fen) { fen.isMinimized() && fen.restore();
 // ---- fichiers servis à la page
 const TYPES = { html: 'text/html; charset=utf-8', js: 'text/javascript', mjs: 'text/javascript', css: 'text/css', wasm: 'application/wasm', svg: 'image/svg+xml', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', avif: 'image/avif', ttf: 'font/ttf', woff2: 'font/woff2', json: 'application/json',
   mp4: 'video/mp4', m4v: 'video/mp4', mov: 'video/mp4', webm: 'video/webm', mkv: 'video/x-matroska', mp3: 'audio/mpeg', m4a: 'audio/mp4', wav: 'audio/wav' };
-const CSP = "default-src 'self'; script-src 'self' 'wasm-unsafe-eval' blob:; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; media-src 'self' blob:; connect-src 'self' blob: https://huggingface.co https://*.huggingface.co https://*.hf.co; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
+const CSP = "default-src 'self'; script-src 'self' 'wasm-unsafe-eval' blob:; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; media-src 'self' blob:; connect-src 'self' blob: https://huggingface.co https://*.huggingface.co https://*.hf.co; object-src 'none'; frame-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
+/// L'enclos où tourne un style écrit par l'IA : sans origine, sans Internet, sans fichiers. Il ne lit que le code du dossier motion
+const ENCLOS = "sandbox allow-scripts; default-src 'none'; script-src app://studio/motion/ blob: 'unsafe-eval'; worker-src blob:; base-uri 'none'; form-action 'none'; frame-ancestors 'self'";
 const trouvees = new Map(); // ses vidéos finies, par numéro : la page ne peut ouvrir que celles qu'on lui a données
 const sous = (base, rel) => { const f = path.resolve(base, rel); return f.startsWith(path.resolve(base) + path.sep) ? f : null; };
 
 function servir(req) {
   const p = decodeURIComponent(new URL(req.url).pathname).slice(1) || 'index.html';
-  const f = p.startsWith('films/') ? sous(FILMS, p.slice(6)) : p.startsWith('etude/') ? sous(ETUDE, p.slice(6)) : p.startsWith('trouvees/') ? trouvees.get(p.slice(9)) : p.startsWith('videos/') ? sous(DOSSIER, p.slice(7)) : p.startsWith('vendor/') ? sous(path.join(SOCLE, 'src', 'vendor'), p.slice(7)) : sous(path.join(ICI, 'ui'), p);
+  const f = p.startsWith('films/') ? sous(FILMS, p.slice(6)) : p.startsWith('etude/') ? sous(ETUDE, p.slice(6)) : p.startsWith('dessin/') ? sous(DESSIN, p.slice(7)) : p.startsWith('trouvees/') ? trouvees.get(p.slice(9)) : p.startsWith('videos/') ? sous(DOSSIER, p.slice(7)) : p.startsWith('vendor/') ? sous(path.join(SOCLE, 'src', 'vendor'), p.slice(7)) : sous(path.join(ICI, 'ui'), p);
   let st; try { st = f && fs.statSync(f); } catch {}
   if (!st?.isFile()) return new Response('introuvable', { status: 404 });
   const h = { 'content-type': TYPES[path.extname(f).slice(1).toLowerCase()] ?? 'application/octet-stream', 'accept-ranges': 'bytes', 'cache-control': 'no-store',
-    'content-security-policy': CSP, 'cross-origin-opener-policy': 'same-origin', 'cross-origin-embedder-policy': 'credentialless', 'cross-origin-resource-policy': 'same-origin' };
+    'content-security-policy': p === 'motion/enclos.html' ? ENCLOS : CSP, ...(/^motion\/[\w-]+\.js$/.test(p) ? { 'access-control-allow-origin': '*' } : {}), 'cross-origin-opener-policy': 'same-origin', 'cross-origin-embedder-policy': 'credentialless', 'cross-origin-resource-policy': 'same-origin' };
   const m = /^bytes=(\d*)-(\d*)$/.exec(req.headers.get('range') ?? '');
   let a = 0, b = st.size - 1, status = 200;
   if (m && (m[1] || m[2])) {
@@ -44,17 +47,18 @@ const PREF = { preload: path.join(ICI, 'preload.cjs'), contextIsolation: true, s
 function ouvrir() {
   fen = new BrowserWindow({ width: 1280, height: 840, minWidth: 940, minHeight: 660, backgroundColor: '#1c1b1a', show: !ESSAI, title: 'Aqui Studio', titleBarStyle: MAC ? 'hiddenInset' : 'default', trafficLightPosition: { x: 18, y: 22 }, webPreferences: PREF });
   fen.loadURL('app://studio/index.html');
+  fen.on('close', e => { if (enDessin && !ESSAI && dialog.showMessageBoxSync(fen, { type: 'question', message: "L'aigle dessine encore ton style.", detail: enDessin === 'compte' ? "Si tu fermes maintenant, il t'attend deux jours : redonne la même vidéo, sans repayer." : 'Si tu fermes maintenant, son dessin est perdu.', buttons: ['Le laisser finir', 'Fermer'], defaultId: 0, cancelId: 0 }) === 0) e.preventDefault(); else enDessin = false; });
   fen.on('closed', () => { fen = null; barre?.destroy(); if (!MAC || ESSAI) app.quit(); });
 }
 /// Aucune fenêtre ne quitte l'app : un lien s'ouvre dans le vrai navigateur, jamais ici
 app.on('web-contents-created', (_, w) => {
   w.setWindowOpenHandler(({ url }) => { if (/^https:/.test(url)) shell.openExternal(url); return { action: 'deny' }; });
-  for (const quoi of ['will-navigate', 'will-frame-navigate', 'will-redirect', 'will-attach-webview']) w.on(quoi, e => e.preventDefault());
+  for (const quoi of ['will-navigate', 'will-frame-navigate', 'will-redirect', 'will-attach-webview']) w.on(quoi, e => { if (quoi === 'will-frame-navigate' && !e.isMainFrame && e.url === 'app://studio/motion/enclos.html') return; e.preventDefault(); }); // une seule page a le droit de s'ouvrir dedans : l'enclos
 });
 const dire = (canal, x) => fen && !fen.isDestroyed() && fen.webContents.send(canal, x);
 
 if (ESSAI && MAC) app.setActivationPolicy('accessory'); // un essai ne prend ni l'écran ni le clavier
-app.whenReady().then(() => { viderEtude().catch(() => {}); // une vidéo étudiée ne survit pas à l'app
+app.whenReady().then(() => { viderEtude().catch(() => {}); viderDessin().catch(() => {}); // une vidéo étudiée ne survit pas à l'app
   fs.mkdirSync(DOSSIER, { recursive: true });
   protocol.handle('app', servir);
   const permis = ['media', 'display-capture', 'fullscreen', 'clipboard-sanitized-write'];
@@ -71,7 +75,7 @@ app.on('window-all-closed', () => { if (!MAC || ESSAI) app.quit(); });
 app.on('will-quit', () => globalShortcut.unregisterAll());
 
 // ---- ce que la page peut demander (et rien d'autre)
-const rep = (nom, f) => ipcMain.handle(nom, (e, ...a) => { if (!e.senderFrame?.url.startsWith('app://studio/')) throw new Error('refusé'); return f(...a); });
+const rep = (nom, f) => ipcMain.handle(nom, (e, ...a) => { if (!e.senderFrame?.url.startsWith('app://studio/') || e.senderFrame.parent) throw new Error('refusé'); return f(...a); });
 const idOk = id => { if (!/^[\w-]{1,80}$/.test(id)) throw new Error('nom refusé'); return id; };
 const nomOk = n => { if (!/^[\w-]{1,60}\.(webm|mp4|mov|m4v|mkv|jpg|jpeg|png|webp|json|mp3|m4a|wav)$/i.test(n)) throw new Error('nom refusé'); return n; };
 const dossier = id => path.join(DOSSIER, idOk(id));
@@ -191,6 +195,11 @@ rep('etudier', async ({ lien, chemin }) => {
   const nom = (await fsp.readdir(ETUDE)).find(f => /^video\.(mp4|webm|mkv|mov)$/.test(f)); if (!nom) throw new Error('Cette vidéo est trop longue ou introuvable. Choisis-en une de moins de 15 minutes.'); return { nom, titre: '', source: u.href.split('?')[0] };
 });
 rep('finEtude', () => { telechargement?.kill(); return viderEtude(); });
+/// La vidéo qu'on dessine est mise à part : pendant ces longues minutes, on peut aller ailleurs et en étudier une autre
+const viderDessin = () => fsp.rm(DESSIN, { recursive: true, force: true }); let enDessin = false, eveil = null;
+rep('tenirEtude', async nom => { if (!/^video\.\w{2,4}$/.test(nom)) throw new Error('refusé'); await viderDessin(); await fsp.mkdir(DESSIN, { recursive: true }); await fsp.rename(path.join(ETUDE, nom), path.join(DESSIN, nom)); return `/dessin/${nom}`; });
+rep('finDessin', () => enDessin ? null : viderDessin());
+rep('dessine', oui => { enDessin = oui || false; if (enDessin && eveil == null) eveil = powerSaveBlocker.start('prevent-app-suspension'); if (!enDessin && eveil != null) { powerSaveBlocker.stop(eveil); eveil = null; } }); // l'ordinateur ne s'endort pas au milieu
 // le relevé d'une copie : il sert à la comparer à l'original, il ne quitte pas cet ordinateur
 const leReleve = id => path.join(RELEVES, idOk(id) + '.json');
 rep('releve', id => lireJson(leReleve(id), null));
@@ -265,12 +274,14 @@ rep('compteur', async () => { if (!service.adresse()) return { ouvert: false }; 
 rep('annulerEntree', () => lecompte.annuler());
 rep('sortir', async () => { try { await avecCompte('/v1/compte/sortir', { corps: {} }); } catch (e) { if (e.statut !== 401) console.error('compte :', e.message); } await oublierCompte(); });
 rep('supprimerCompte', async () => { await avecCompte('/v1/compte/supprimer', { corps: {} }); await oublierCompte(); }); // ses styles et ses sons partagés partent avec
-const CLES = { cle: 'cle', gemini: 'cleGemini' }; let arretIA; rep('arreterIA', () => arretIA?.abort());
-rep('decider', async ({ moyen, tache, donnees, images, montage }) => {
+const CLES = { cle: 'cle', gemini: 'cleGemini' }; const arrets = {}; rep('arreterIA', (sorte = 'ia') => { if (Object.hasOwn(arrets, sorte)) arrets[sorte].abort(); }); // un dessin et une autre demande peuvent tourner ensemble
+rep('dessinsOuverts', async () => (await avecCompte('/v1/dessins')).dessins); rep('finirDessin', (id, fin) => { if (!/^[0-9a-f-]{36}$/.test(id)) throw new Error('refusé'); return dessinCompte.finir(id, fin, { appeler: avecCompte }); });
+rep('decider', async ({ moyen, tache, donnees, images, montage, dessin }) => {
   if (!Object.hasOwn(CONSIGNES, tache)) throw new Error('refusé');
+  if (moyen === 'compte' && tache.startsWith('dessin')) { const arret = arrets.dessin = new AbortController(); return dessinCompte.dessiner({ dessin: dessin.id, rang: dessin.rang, video: dessin.video, tache, donnees, images }, { appeler: avecCompte, suivre: x => dire('dessin', x), arret: arret.signal }); }
   if (moyen === 'compte') return avecCompte('/v1/montages', { attente: 330000, corps: { tache, donnees, images, montage } });
-  let der = 0; const suivre = ['montage', 'motion'].includes(tache) ? t => { const h = Date.now(); if (h - der > 80) { der = h; dire('ia', t); } } : undefined; arretIA = new AbortController(); // la réponse part vers l'éditeur pendant que l'IA l'écrit
-  return ia.decider({ moyen, texte: CONSIGNES[tache](donnees), images, cle: Object.hasOwn(CLES, moyen ?? '') ? await secret(CLES[moyen]) : null, vide: app.getPath('temp'), suivre, arret: arretIA.signal });
+  const long = tache.startsWith('dessin'), sorte = long ? 'dessin' : 'ia'; let der = 0; const suivre = ['montage', 'motion', 'dessin', 'dessin_suite'].includes(tache) ? t => { const h = Date.now(); if (h - der > 80) { der = h; dire(sorte, t); } } : undefined, arret = arrets[sorte] = new AbortController(); // la réponse part vers l'éditeur pendant que l'IA l'écrit
+  return ia.decider({ moyen, texte: CONSIGNES[tache](donnees), images, cle: Object.hasOwn(CLES, moyen ?? '') ? await secret(CLES[moyen]) : null, vide: app.getPath('temp'), suivre, arret: arret.signal, long: long && tache });
 });
 
 // ---- prévenir quand un long travail est fini, seulement si l'app n'est pas devant. Le dock ou la barre des tâches bouge aussi, au cas où les notifications sont coupées.
