@@ -2,7 +2,7 @@
 // aide/contenu.js et les photos sont fabriqués avec ceux du site : ne les corrige pas à la main.
 import { q, E, ecran, pages, aller, auDepart, lireCompteur } from './base.js'; import { icone, aigle, ech, el } from './outils.js'; import { CHAPITRES, CLAVIER, SOUCIS } from './aide/contenu.js';
 
-const VERS = { claude: ['claude'], 'claude-cle': ['claude'], accueil: ['accueil'], prise: ['prise'], styles: ['styles'], ajouter: ['ajouter'], communaute: ['communaute'], sons: ['sons'], 'sons-musique': ['sons', 'sons'], profil: ['profil'], reglages: ['reglages'] }; // la vraie page, quand on peut y aller d'ici
+const VERS = { ia: ['claude', 'compte'], claude: ['claude', 'claude'], 'claude-cle': ['claude', 'claude'], chatgpt: ['claude', 'chatgpt'], gemini: ['claude', 'gemini'], accueil: ['accueil'], prise: ['prise'], styles: ['styles'], ajouter: ['ajouter'], communaute: ['communaute'], sons: ['sons'], 'sons-musique': ['sons', 'sons'], profil: ['profil'], reglages: ['reglages'] }; // la vraie page, quand on peut y aller d'ici
 const ECRANS = CHAPITRES.flatMap(c => c.ecrans.map(x => ({ ...x, c }))), calme = matchMedia('(prefers-reduced-motion: reduce)'), borne = (x, a, b) => Math.max(a, Math.min(b, x));
 const net = t => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[\u2019']/g, ' '), dit = b => b.ouvert && E.compteur?.ouvert ? b.ouvert : b.quoi, neuf = b => b.neuf ? ' <mark>New</mark>' : '';
 let dernier = 0; // on revient là où on lisait

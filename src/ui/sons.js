@@ -5,12 +5,13 @@ export const NEUF = 7 * 864e5, new_ = '<span class="new">New</span>';
 
 /// Écoute la vidéo étudiée. Rend les effets et le fond à garder, et ce que le style doit jouer sur ses coupes et ses textes.
 export async function ecouterVideo(son, coupes, avance) {
-  const x = son.slice(0, 60 * SR), { effets, fond } = await atelier({ son: x, coupes }, [x.buffer], avance), neufs = [], joue = {};
+  const x = son.slice(0, 60 * SR), { effets, fond } = await atelier({ son: x, coupes }, [x.buffer], avance), neufs = [], joue = {}, entendus = [];
   for (const e of effets) {
-    if (e.mp >= 0.88) { joue[e.ou] = e.pareil; continue; } if (e.fidele < 0.6 || e.fois < (e.ou === 'texte' ? 4 : 3)) { if (e.mp > 0.75) joue[e.ou] = e.pareil; continue; } // c'est déjà un des nôtres, ou trop flou pour le refaire
-    const recette = nettoyerRecette(e.recette), id = apprendre(recette); joue[e.ou] = id; neufs.push({ id, type: 'effet', nom: infos(id).nom, recette, ou: e.ou, fois: e.fois });
+    const noter = (etat, id, fidele) => entendus.push({ ou: e.ou, etat, id, fidele: +fidele.toFixed(2), quand: e.quand }); // pour la fiche du style
+    if (e.mp >= 0.88) { joue[e.ou] = e.pareil; noter('connu', e.pareil, e.mp); continue; } if (e.fidele < 0.6 || e.fois < (e.ou === 'texte' ? 4 : 3)) { if (e.mp > 0.75) { joue[e.ou] = e.pareil; noter('proche', e.pareil, e.mp); } else noter('perdu', null, 0); continue; } // c'est déjà un des nôtres, ou trop flou pour le refaire
+    const recette = nettoyerRecette(e.recette), id = apprendre(recette); joue[e.ou] = id; noter('refait', id, e.fidele); neufs.push({ id, type: 'effet', nom: infos(id).nom, recette, ou: e.ou, fois: e.fois });
   }
-  const f = nettoyerFond(fond); if (f) neufs.push({ id: empreinteDe('f', f), type: 'fond', nom: nommerFond(f), recette: f }); return { neufs, joue };
+  const f = nettoyerFond(fond); if (f) neufs.push({ id: empreinteDe('f', f), type: 'fond', nom: nommerFond(f), recette: f }); return { neufs, joue, entendus };
 }
 /// En clair, pour l'IA qui dessine le style
 export const direSons = ({ neufs, joue }) => { const t = [joue.coupe && `un effet sonore sur les coupes (${infos(joue.coupe).nom})`, joue.texte && `un petit son sur les textes (${infos(joue.texte).nom})`, neufs.some(x => x.type === 'fond') && 'une musique de fond'].filter(Boolean); return t.length ? ` ; déjà recréés par l'app : ${t.join(', ')}` : ''; };

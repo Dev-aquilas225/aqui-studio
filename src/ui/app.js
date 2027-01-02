@@ -1,6 +1,6 @@
 // Aqui Studio, l'écran : l'accueil et l'enregistrement. Le montage est dans editeur.js, les pages du menu dans pages.js.
 import * as V from './medias.js'; import { Prise, appareils, ouvrirCamera, ouvrirEcran, finir, mesurer } from './prise.js'; import { TAILLE, mise, clef, dessiner } from './scene.js'; import { manier } from './manier.js'; import { bougerCadre } from './places.js'; import { FIXES, PAR_DEFAUT, nettoyerStyle } from './styles.js';
-import { q, E, avis, rate, regler, ecran, auDepart, pages, aller, voile, demander, boutons, surChoix, options, choixIA, etatIA, verifierClaude, lireCompteur, dessinerMenu, depot, dialogue, recharger, auSolde, deRetour } from './base.js';
+import { q, E, avis, rate, regler, ecran, auDepart, pages, aller, voile, demander, boutons, surChoix, options, choixIA, etatIA, IAS, logoIA, prete, choisie, prendreIA, verifierLaMienne, lireCompteur, dessinerMenu, depot, dialogue, recharger, auSolde, deRetour } from './base.js';
 import { MISES, NOMS, FORMATS } from './editeur.js'; import './pages.js'; import './aide.js'; import './bienvenue.js'; import './dictee.js'; import { proposerImport } from './importer.js'; import { icone, aigle, duree, ech, el } from './outils.js';
 const montage = id => pages.monter(id), accueil = () => pages.accueil();
 
@@ -9,13 +9,14 @@ pages.accueil = async () => {
   const n = el(`<div class="page accueil"><div class="entree"><button class="carte un" id="neuf">${aigle()}<b><i class="rouge"></i>Enregistrer</b></button><button class="carte deux" id="importer">${icone('importer')}<b>Importer</b></button></div><div id="ia"></div><div class="videos"></div></div>`);
   ecran(['<h1>Mes vidéos</h1>'], n, 'accueil');
   q('#neuf', n).onclick = () => prise().catch(rate); q('#importer', n).onclick = () => importer().catch(rate); depot(n, f => importer(f).catch(rate));
-  const porte = () => { // tant que personne ne monte, on propose les deux façons
+  const porte = () => { // tant que personne ne monte, on propose les façons
     const z = q('#ia', n), e = etatIA(), vide = E.reg.ia === 'compte' && E.compteur?.montages === 0; z.replaceChildren(); if (e.ok) return;
-    if (!E.reg.ia && E.claude?.connecte) { const b = el(`<div class="bandeau">${icone('prise')}<b>Ton Claude est déjà sur cet ordinateur</b><button class="gros petit">L'utiliser</button></div>`); q('button', b).onclick = async () => { await regler({ ia: 'claude' }); dessinerMenu(); porte(); avis("C'est bon, ton Claude va monter tes vidéos."); proposerImport(); }; z.append(b); }
-    else if (E.reg.ia) { const b = el(`<div class="bandeau">${icone(E.reg.ia === 'compte' ? 'personne' : 'prise')}<b>${E.reg.ia !== 'compte' ? 'Claude est déconnecté' : vide ? 'Il ne te reste plus de montage' : 'Ton compte ne répond pas'}</b><button class="gros petit">${vide ? 'Recharger' : E.reg.ia === 'compte' ? 'Voir' : 'Reconnecter'}</button></div>`); q('button', b).onclick = () => vide ? recharger() : aller(e.page); z.append(b); }
-    else z.append(el('<h2>Qui monte tes vidéos ?</h2>'), choixIA());
+    const la = ['claude', 'chatgpt'].filter(prete), pris = k => { porte(); if (k === 'claude') proposerImport(); };
+    if (!E.reg.ia && la.length === 1) { const k = la[0], b = el(`<div class="bandeau">${logoIA(k)}<b>Ton ${IAS[k].nom} est déjà sur cet ordinateur</b><button class="gros petit">L'utiliser</button></div>`); q('button', b).onclick = () => prendreIA(k).then(() => pris(k)).catch(rate); z.append(b); }
+    else if (E.reg.ia) { const b = el(`<div class="bandeau">${logoIA(choisie())}<b>${E.reg.ia === 'gemini' ? 'Il manque ta clé Gemini' : E.reg.ia === 'chatgpt' ? 'ChatGPT est déconnecté' : E.reg.ia !== 'compte' ? 'Claude est déconnecté' : vide ? 'Il ne te reste plus de montage' : 'Ton compte ne répond pas'}</b><button class="gros petit">${vide ? 'Recharger' : E.reg.ia === 'compte' ? 'Voir' : 'Reconnecter'}</button></div>`); q('button', b).onclick = () => vide ? recharger() : aller(e.page); z.append(b); }
+    else z.append(el('<h2>Qui monte tes vidéos ?</h2>'), choixIA(pris));
   };
-  porte(); auSolde(porte); if (!E.claude && E.reg.ia !== 'cle' && E.reg.ia !== 'compte') verifierClaude().then(porte);
+  porte(); auSolde(porte); Promise.resolve(verifierLaMienne()).then(x => x && n.isConnected && porte());
   const l = await studio.lister(); if (l.length && n.isConnected) q('#haut h1').append(el(`<small class="nb">${l.length}</small>`)); for (const p of l) {
     const v = el(`<div class="video"><button><div class="vue">${p.brut ? icone('magie') : p.fichiers.includes('miniature.jpg') ? `<img alt="" src="${V.url(p.id, 'miniature.jpg')}">` : icone('film')}</div><b>${ech(p.titre)}</b><small>${p.brut ? 'À récupérer' : duree(p.duree)}</small></button><button class="rond" aria-label="Mettre « ${ech(p.titre)} » à la corbeille">${icone('corbeille')}</button></div>`);
     q('button', v).onclick = () => (p.brut ? recuperer(p.id) : montage(p.id)).catch(rate);

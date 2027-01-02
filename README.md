@@ -12,7 +12,7 @@ Windows, Mac et Linux (en essai). Gratuit, sans filigrane. Un compte Google n'es
 - Dicte au lieu d'écrire : un micro sur chaque champ de texte. Ta voix reste sur l'ordinateur.
 - Écrit ce que tu dis avec Whisper, sur ton ordinateur (300 Mo à télécharger une fois).
 - **Six styles** avec leurs effets sonores : Mots-clés, Éditorial, Podcast, Annonce, Cinétique, Karaoké.
-- **Ton propre style** : à partir d'un lien, d'une vidéo ou d'une phrase. Il se règle, se garde et se partage en un fichier.
+- **Ton propre style** : à partir d'un lien, d'une vidéo ou d'une phrase. Il se règle, se garde et se partage en un fichier. Après une copie, sa fiche met l'original à côté : chaque son à écouter dans les deux versions, chaque réglage, et ce qui n'est pas repris. Ce relevé reste sur ton ordinateur.
 - **Tes styles Claude** : si ton Claude sait déjà monter à ta façon, l'app reprend ces styles, avec tes propres vidéos pour les montrer. C'est ton Claude qui lit tes règles et de petites images ; rien ne va ailleurs.
 - **La communauté** : chacun garde son style pour lui ou le montre à tous, avec un extrait d'une de ses vidéos et son accord. Rien n'est public avant validation, et l'auteur peut tout retirer.
 - **Mise à jour en un bouton** : l'app prend seule les quelques fichiers changés, puis redémarre d'un clic.
@@ -81,11 +81,13 @@ Les apps ouvertes la voient dans la demi-heure. Chaque app vérifie la signature
 
 ## L'IA
 
-Trois façons, dans « Mon IA » :
+Cinq façons, dans « Mon IA ». Tu peux en brancher plusieurs à la fois, et choisir en un clic celle qui monte :
 
 - **Claude Code** installé et connecté sur l'ordinateur. L'app le lance, elle ne voit ni mot de passe ni compte.
 - Une **clé API Anthropic**, chiffrée par le système.
-- **Son compte Aqui Studio**, pour ceux qui n'ont pas Claude. L'app envoie la demande au serveur, qui n'est pas dans ce code. Pas encore ouvert.
+- **ChatGPT**, avec ton compte. L'app passe par [Codex](https://learn.chatgpt.com/docs/codex/cli), l'outil officiel d'OpenAI : celui de l'app ChatGPT pour Mac, ou celui que tu installes. Il répond depuis un dossier vide, sans aucun outil, et c'est lui qui garde ton compte. Un compte gratuit marche, dans la limite fixée par OpenAI.
+- **Gemini**, avec une clé Google gratuite, chiffrée elle aussi. L'app l'essaie avant de la garder. Avec une clé gratuite, Google peut lire et garder ce qu'il reçoit : l'écran le dit. Google limite le nombre de demandes par jour, et réserve ses clés aux 18 ans et plus.
+- **Son compte Aqui Studio**, pour ceux qui n'ont aucune des trois. L'app envoie la demande au serveur, qui n'est pas dans ce code. Pas encore ouvert.
 
 L'IA reçoit le texte de ce que tu dis et de petites images. Jamais la vidéo, jamais le son.
 
@@ -100,6 +102,7 @@ Lire un lien demande [yt-dlp](https://github.com/yt-dlp/yt-dlp), un outil libre 
 | `src/main.js` | fenêtres, fichiers, écran, souris |
 | `src/maj.js` | trouver et prendre une mise à jour |
 | `src/ia.js` | l'appel à l'IA |
+| `src/codex.js` | la conversation avec ChatGPT |
 | `src/ui/capteur.js` | l'enregistreur, une seule horloge pour tout |
 | `src/ui/dictee.js`, `oreille.js` | la dictée, sur tous les champs de texte |
 | `src/ui/recreer.js`, `effets.js` | retrouver les effets sonores d'une vidéo et en écrire la recette (des nombres, jamais un extrait) |
@@ -109,6 +112,7 @@ Lire un lien demande [yt-dlp](https://github.com/yt-dlp/yt-dlp), un outil libre 
 | `src/ui/silences.js` | trouver la voix, couper les silences |
 | `src/ui/scene.js`, `textes.js` | la mise en page et les textes à l'écran |
 | `src/ui/medias.js` | lire, mélanger le son, exporter |
+| `src/ui/details.js`, `releve.js` | la fiche d'un style : l'original, la copie, et ce qui change |
 | `src/ui/montage.js` | ce qu'on demande à l'IA et les garde-fous |
 | `src/ui/transcrire.js` | Whisper |
 | `src/ui/styles.js`, `effets.js`, `mots.js` | les styles, leurs sons, la mise en page des mots |

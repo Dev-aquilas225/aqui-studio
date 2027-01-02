@@ -72,11 +72,13 @@ Regarde la taille, la place, la couleur et la forme des textes, ce qui change au
 ${CHOIX_STYLE}
 "phrase" = ce qu'on voit, en une phrase simple qui parle au créateur (« tes mots »), 110 caractères au plus. "ideal" = pour quelles vidéos, 40 caractères au plus.
 "consigne" = des conseils pour l'IA qui choisira les mots et les plans, 400 caractères au plus.
-"manque" = ce que ce style ne peut pas reprendre de la vidéo, en une ou deux phrases simples, ou "".
+"manque" = ce que ce style ne peut pas reprendre de la vidéo, en une ou deux phrases simples, ou "".${d.details ? `
+"details" = ce qu'on voit dans la vidéo, de 6 à 10 lignes, le plus frappant d'abord. Le créateur s'en sert pour vérifier ta copie : sois précis et sévère. Pour chacune : "reglage" parmi ${REGLAGES.map(k => `"${k}"`).join(', ')}, ou "autre" quand aucun réglage ne sait le faire ; "vu" = ce qu'il y a dans la vidéo, concret, 70 caractères au plus (« mots jaunes en majuscules, un par un, au milieu ») ; "note" = "pareil" si ton réglage donne la même chose, "proche" s'il s'en rapproche, "absent" si le style ne le fait pas. Une ligne par réglage au plus, sauf "autre". Seulement le montage : ni le décor, ni la personne, ni ce qu'elle dit. Ni les sons ni le rythme : ils sont déjà mesurés.` : ''}
 
-Réponds uniquement par un objet JSON : {"nom":"","phrase":"","ideal":"","textes":"","police":"","majuscules":false,"taille":1,"contour":false,"surligne":"","position":"","couleurs":{"texte":"#ffffff","accent":"#ffffff","fond":"#000000"},"moments":[],"titre":false,"coupes":"","alterne":1,"rythme":4,"image":{"contraste":1,"saturation":1},"sons":{"texte":"","coupe":"","moment":"","titre":"","partout":false,"volume":0.6},"consigne":"","manque":""}`,
+Réponds uniquement par un objet JSON : {"nom":"","phrase":"","ideal":"","textes":"","police":"","majuscules":false,"taille":1,"contour":false,"surligne":"","position":"","couleurs":{"texte":"#ffffff","accent":"#ffffff","fond":"#000000"},"moments":[],"titre":false,"coupes":"","alterne":1,"rythme":4,"image":{"contraste":1,"saturation":1},"sons":{"texte":"","coupe":"","moment":"","titre":"","partout":false,"volume":0.6},"consigne":"","manque":""${d.details ? ',"details":[{"reglage":"","vu":"","note":""}]' : ''}}`,
 };
 const liste = o => Object.entries(o).map(([k, v]) => `"${k}" (${v.nom ?? v})`).join(', ');
+const REGLAGES = ['textes', 'police', 'taille', 'majuscules', 'position', 'couleurs', 'coupes', 'image', 'moments', 'titre'];
 const CHOIX_STYLE = `- "textes" : ${liste(TEXTES)}
 - "police" : ${liste(POLICES)} ; "majuscules" ; "taille" de 0.7 à 1.4 ; "contour" (trait autour des lettres, karaoké) ; "surligne" : "couleur" ou "boite" (mot en cours, karaoké) ; "position" : ${liste(POSITIONS)}
 - "couleurs" : {"texte","accent","fond"} en #rrggbb ; accent = la couleur des mots forts
@@ -85,7 +87,7 @@ const CHOIX_STYLE = `- "textes" : ${liste(TEXTES)}
 - "image" : {"contraste" de 0.8 à 1.35, "saturation" de 0 à 1.6}
 - "sons" : {"texte","coupe","moment","titre"} parmi ${liste(EFFETS)}, "aucun", ou un vrai bruit de la liste des effets ; "partout" : un son à chaque groupe de mots ; "volume" de 0 à 1`;
 /// Un style n'a ni plans ni textes : on le reconnaît à ses propres champs.
-export const lireStyle = t => { const d = lireObjet(t, d => d && typeof d.nom === 'string' && 'textes' in d); return d && { ...d, manque: txt(d.manque, 260) }; };
+export const lireStyle = t => { const d = lireObjet(t, d => d && typeof d.nom === 'string' && 'textes' in d); return d && { ...d, manque: txt(d.manque, 260), vus: liste2(d.details).map(x => ({ reglage: REGLAGES.includes(x?.reglage) ? x.reglage : 'autre', vu: txt(x?.vu, 90), note: ['pareil', 'proche', 'absent'].includes(x?.note) ? x.note : 'proche' })).filter(x => x.vu).slice(0, 14) }; }; const liste2 = l => Array.isArray(l) ? l : [];
 
 export const lireJson = t => lireObjet(t, d => d && ['phrases_a_couper', 'plans', 'miniature'].every(c => c in d));
 function lireObjet(t, bon) { // une accolade de trop ou un mot autour ne doit pas perdre un appel payé

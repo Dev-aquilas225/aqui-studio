@@ -8,6 +8,8 @@ Ceci n'en fait pas partie et reste à Aquilas Dev :
 - l'aigle, le logo et les icônes de l'app (dossier `build` et dessins dans l'interface) ;
 - les petites vidéos de `src/ui/films-fixes`, où l'on voit Aquilas Dev.
 
+Les logos de Claude (Anthropic), ChatGPT (OpenAI) et Gemini (Google), dans `src/ui/logos`, appartiennent à leurs propriétaires. Ils servent seulement à montrer quelle IA tu branches. Aqui Studio n'est ni fait ni approuvé par eux.
+
 L'article 7 (e) de la licence permet cette réserve pour les noms et les logos.
 
 ## Tu publies ta propre version ?

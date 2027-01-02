@@ -1,6 +1,6 @@
 // Recréer les effets sonores d'une vidéo : on cherche les sons qui reviennent à l'identique, on les mesure, on les refabrique par calcul.
 // Rien de la vidéo n'est gardé : il ne reste que des nombres (hauteurs, durées, niveaux).
-import { SR, EFFETS, effet, jouerRecette, nettoyerRecette, LETTRES, FORCE } from './effets.js';
+import { SR, EFFETS, effet, jouerRecette, nettoyerRecette, parente, LETTRES, FORCE } from './effets.js';
 
 const PAS = 240, IPS = SR / PAS; // une mesure toutes les 5 ms
 export const BORDS = Array.from({ length: 27 }, (_, i) => 40 * 2 ** (i / 3)).filter(f => f < 17500), B = BORDS.length - 1; // un tiers d'octave
@@ -125,9 +125,11 @@ const contraste = l => { const h = Math.max(...l), y = new Float32Array(l.length
 export async function recreer(son, coupes, souffler) {
   const m = await imageDuSon(son, souffler), n = m[0].length, res = [], hautes = BORDS.slice(0, B).map((f, b) => f > 1800 ? b : -1).filter(b => b >= 0), aigu = new Float32Array(n); for (let f = 0; f < n; f++) { let s = 0; for (const b of hautes) s += m[b][f]; aigu[f] = s / hautes.length; }
   const fin = reduire(son, SR / FE), voies = { fin, grave: reduire(fin, FE / 1500), duree: son.length / SR };
-  const essayer = async (ou, reperes, o) => {
-    const l = await famille(voies, reperes, o, souffler), fam = l.find(x => ou === 'coupe' || !musical(x.g, voies.duree)); if (!fam) return null; const sup = superposition(son, fam.g), e = await imageDuSon(sup), x = mesurer(e, sup, ou === 'coupe' ? [20, AVANT + 120] : [AVANT - 24, AVANT + 100]); if (!x) return null;
-    const r = await ajuster(x), force = l => LETTRES.indexOf([...l[2]].sort().at(-1)) - 20, grave = Math.max(0, ...r.lignes.filter(l => l[1][0] < 300).map(force)) / Math.max(1, ...r.lignes.map(force)), decale = (x.debut - AVANT) / IPS, avance = ou === 'coupe' ? median(fam.g.map(o => o.repere - o.t)) - decale - 0.0625 : (x.fort - x.debut) / IPS; // l'image est regardée 8 fois par seconde : la coupe est un peu avant
+  const MEME = 0.7, meme = (a, b) => parente(a.recette, b.recette) >= MEME, autres = []; // au-dessus, deux groupes sont un seul et même son ; en dessous, c'est presque toujours la voix
+  const copier = async (ou, g) => { const sup = superposition(son, g), e = await imageDuSon(sup), x = mesurer(e, sup, ou === 'coupe' ? [20, AVANT + 120] : [AVANT - 24, AVANT + 100]), recette = x && await ajuster(x); return recette && { e, x, recette, quand: g.map(o => o.t + (x.debut - AVANT) / IPS) }; };
+  const essayer = async (ou, reperes, o, deja) => {
+    const l = await famille(voies, reperes, o, souffler); let fam, lu; for (const f of l.slice(0, 6)) { const k = await copier(ou, f.g); if (!k) { if (!fam && !lu) lu = f; continue; } if (fam || lu || (ou !== 'coupe' && musical(f.g, voies.duree)) || (deja && meme(k, deja))) autres.push(k); else { fam = f; lu = k; } }
+    if (!fam) return null; const { e, x, recette: r } = lu, force = l => LETTRES.indexOf([...l[2]].sort().at(-1)) - 20, grave = Math.max(0, ...r.lignes.filter(l => l[1][0] < 300).map(force)) / Math.max(1, ...r.lignes.map(force)), decale = (x.debut - AVANT) / IPS, avance = ou === 'coupe' ? median(fam.g.map(o => o.repere - o.t)) - decale - 0.0625 : (x.fort - x.debut) / IPS; // l'image est regardée 8 fois par seconde : la coupe est un peu avant
     const fini = nettoyerRecette({ ...r, crete: 0.42 + 0.4 * grave, avance: Math.max(0, avance) }), f = await forme(jouerRecette(fini)), V = contraste(brut(e, x.debut - AVANT)), fidele = accord(V, contraste(brut(f.m)), 24)[0]; // la copie ressemble-t-elle à ce qu'on a entendu ?
     let pareil = null, mp = 0; for (const [k, g] of await formesConnues()) { const s = accord(V, contraste(brut(g.m)), 24)[0]; if (s > mp) { mp = s; pareil = k; } }
     return { ou, fois: fam.g.length, sur: fam.sur, quand: fam.g.map(o => +(o.t + decale).toFixed(2)), fidele: +fidele.toFixed(3), pareil, mp: +mp.toFixed(3), recette: fini };
@@ -136,6 +138,7 @@ export async function recreer(son, coupes, souffler) {
   // les petits sons secs : une montée franche dans les aigus, loin des sons de coupe déjà trouvés
   const pics = []; for (let f = 20; f < n - 60; f++) { let av = 0; for (let i = f - 14; i < f - 3; i++) av += aigu[i]; av /= 11; const s = aigu[f] - av; if (s > 8 && aigu[f] >= aigu[f - 1] && aigu[f] >= aigu[f + 1]) { const t = f / IPS; if (pics.length && t - pics.at(-1).t < 0.09) { if (s > pics.at(-1).s) pics[pics.length - 1] = { t, s }; } else pics.push({ t, s }); } }
   const libres = pics.filter(p => !c?.quand.some(q => p.t > q - 0.05 && p.t < q + 0.45)).sort((a, b) => b.s - a.s).slice(0, 130).map(p => p.t).sort((a, b) => a - b);
-  const x = await essayer('texte', libres, { avant: 0.05, long: 0.3, max: 0.03, seuil: 8, min: 3 }); if (x) res.push(x);
+  const x = await essayer('texte', libres, { avant: 0.05, long: 0.3, max: 0.03, seuil: 8, min: 3 }, c); if (x) res.push(x);
+  for (const r of res) r.quand = [...r.quand, ...autres.filter(k => res.find(o => meme(k, o)) === r).flatMap(k => k.quand)].map(t => +Math.max(0, t).toFixed(2)).sort((a, b) => a - b).filter((t, i, l) => !i || t - l[i - 1] > 0.2); // toutes les fois où on l'entend
   return { effets: res, image: m, pics: pics.length };
 }

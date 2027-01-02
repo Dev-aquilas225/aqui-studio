@@ -1,6 +1,6 @@
 // Les décisions de montage, en un seul appel. L'IA reçoit du texte et de petites images, jamais la vidéo ni le son.
 import { spawn, execFile } from 'node:child_process'; import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path';
-import { createRequire } from 'node:module'; import { fileURLToPath } from 'node:url';
+import { createRequire } from 'node:module'; import { fileURLToPath } from 'node:url'; import { parChatGPT } from './codex.js';
 const module_ = createRequire(path.join(globalThis.depart?.base ?? path.join(path.dirname(fileURLToPath(import.meta.url)), '..'), 'package.json'))('@anthropic-ai/sdk'), Anthropic = module_.default ?? module_; // toujours celui de l'installateur, même après une mise à jour
 
 export const MODELE = 'claude-sonnet-5-6';
@@ -72,4 +72,53 @@ async function parCle(texte, images, cle, options = {}, suivre, arret) {
   return { texte: r.content.filter(b => b.type === 'text').map(b => b.text).join(''), dollars: (e * 2 + u.output_tokens * 10) / 1e6 };
 }
 
-export const decider = ({ moyen, texte, images, cle, vide, options, suivre, arret }) => moyen === 'cle' ? parCle(texte, images, cle, options, suivre, arret) : parClaudeCode(texte, images, vide, suivre, arret);
+// ---- Gemini, avec la clé de la personne. La même question, les mêmes petites images ; « store: false » : Google ne garde pas l'échange pour le relire plus tard avec l'app
+export const GEMINI = 'gemini-helium'; // le meilleur modèle ouvert aux clés gratuites
+const chezGoogle = o => o?.adresse ?? (globalThis.depart?.ESSAI && process.env.AQUI_GEMINI || 'https://generativelanguage.googleapis.com');
+const ATTENTES = [2000, 6000]; // Google est souvent débordé quelques secondes : on redemande deux fois, seulement si rien n'est encore écrit
+
+/// Ce que Google répond, dit simplement. Il a deux façons d'écrire ses erreurs, et les met parfois dans une liste.
+function fauteGemini(statut, d) {
+  const e = (Array.isArray(d) ? d[0] : d)?.error ?? {}, m = [e.code, e.status, e.message, JSON.stringify(e.details ?? '')].join(' '), dit = (t, encore) => Object.assign(new Error(t), { encore });
+  if (statut === 401 || /API_KEY_INVALID|api key not valid|unauthenticated|\bauthentication\b/i.test(m)) return dit('Google refuse cette clé. Si elle est toute neuve, attends une minute et réessaie.');
+  if (/location is not supported/i.test(m)) return dit("Google n'ouvre pas Gemini dans ton pays.");
+  if (statut === 402 || /payment_required/.test(m)) return dit("Ton compte Google n'a plus de crédit.");
+  if (statut === 429 || /rate_limit|quota|too_many_requests|RESOURCE_EXHAUSTED/i.test(m)) return dit(/quota_exceeded|per ?day/i.test(m) ? "Ton Gemini gratuit est fini pour aujourd'hui. Il revient demain matin." : 'Gemini reçoit trop de demandes. Réessaie dans une minute.');
+  if (statut === 403 || /permission_denied/i.test(m)) return dit('Google bloque cette clé. Ouvre ta page de clés Google pour voir pourquoi.');
+  if (statut === 404 || /model_not_found/.test(m)) return dit("Ce Gemini n'existe plus. Mets l'app à jour.");
+  if (/\b(safety|recitation|language|prohibited_content|spii|blocklist|content_blocked)\b/.test(String(e.code))) return dit("L'IA a refusé cette demande.");
+  if (statut >= 500 || /service_unavailable|api_error|timeout|deadline|internal/i.test(m)) return dit('Gemini est débordé. Réessaie dans un moment.', true);
+  console.error('Gemini :', statut, String(e.code ?? ''), String(e.message ?? '').slice(0, 300)); return dit("Gemini n'a pas compris la demande. Réessaie.");
+}
+const joindre = async (adresse, o) => { try { return await fetch(adresse, o); } catch (e) { if (o.signal?.aborted) throw e; throw new Error("Je n'arrive pas à joindre Google. Regarde ta connexion."); } };
+const dormir = (ms, arret) => new Promise((ok, non) => { const t = setTimeout(ok, ms); arret?.addEventListener('abort', () => { clearTimeout(t); non(new Error('Arrêté.')); }, { once: true }); });
+
+/// La clé marche ? On le demande à Google avant de la garder. On lit seulement la fiche du modèle, on ne lui demande rien.
+export async function essayerGemini(cle, options) {
+  if (/^sk-/.test(cle)) throw new Error("Ce n'est pas une clé Gemini."); // la clé d'un autre ne part pas chez Google
+  const r = await joindre(`${chezGoogle(options)}/v1beta/models/${GEMINI}`, { headers: { 'x-goog-api-key': cle }, signal: AbortSignal.timeout(20000) }); if (!r.ok) throw fauteGemini(r.status, await r.json().catch(() => null));
+}
+
+async function parGemini(texte, images, cle, options, suivre, arret) {
+  if (!cle) throw new Error('Ajoute ta clé Gemini dans « Mon IA ».');
+  const trop = AbortSignal.timeout(300000), signal = arret ? AbortSignal.any([arret, trop]) : trop, attentes = options?.attentes ?? ATTENTES;
+  for (let i = 0; ; i++) try { return await unAppelGemini(texte, images, cle, options, suivre, signal); } catch (e) {
+    if (arret?.aborted) throw new Error('Arrêté.'); if (trop.aborted) throw new Error("L'IA n'a pas répondu en 5 minutes."); if (!e.encore || i >= attentes.length) throw e; await dormir(attentes[i], arret);
+  }
+}
+async function unAppelGemini(texte, images, cle, options, suivre, signal) {
+  const r = await joindre(`${chezGoogle(options)}/v1beta/interactions`, { method: 'POST', signal, headers: { 'content-type': 'application/json', 'x-goog-api-key': cle }, body: JSON.stringify({ model: GEMINI, system_instruction: SYSTEME, stream: true, store: false, generation_config: { thinking_level: 'medium' },
+    input: [...images.map(data => ({ type: 'image', mime_type: 'image/jpeg', data })), { type: 'text', text: texte }] }) });
+  if (!r.ok) throw fauteGemini(r.status, await r.json().catch(() => null));
+  let ecrit = '', reste = '', fin = null; const lecteur = new TextDecoder(), ligne = l => {
+    if (!l.startsWith('data:')) return; let d; try { d = JSON.parse(l.slice(5)); } catch { return; } // « [DONE] » et les lignes vides
+    if (d.event_type === 'error' || d.error) { const e = fauteGemini(0, d); if (ecrit) e.encore = false; throw e; }
+    if (d.event_type === 'step.delta' && d.delta?.type === 'text') { ecrit += d.delta.text; suivre?.(ecrit); } else if (d.event_type === 'interaction.completed') fin = d.interaction;
+  };
+  try { for await (const o of r.body) { const l = (reste + lecteur.decode(o, { stream: true })).split(/\r?\n/); reste = l.pop(); l.forEach(ligne); } ligne(reste); } catch (e) { if (signal.aborted || 'encore' in e) throw e; throw new Error('La connexion avec Google est tombée. Réessaie.'); }
+  if (fin?.status === 'incomplete') throw new Error("La réponse de l'IA est trop longue. Essaie avec une vidéo plus courte.");
+  if (!fin || fin.status === 'failed' || !ecrit.trim()) throw new Error("Gemini n'a pas fini sa réponse. Réessaie.");
+  return { texte: ecrit };
+}
+
+export const decider = ({ moyen, texte, images, cle, vide, options, suivre, arret }) => moyen === 'chatgpt' ? parChatGPT({ texte, images, systeme: SYSTEME, vide, suivre, arret }) : moyen === 'gemini' ? parGemini(texte, images, cle, options, suivre, arret) : moyen === 'cle' ? parCle(texte, images, cle, options, suivre, arret) : parClaudeCode(texte, images, vide, suivre, arret);

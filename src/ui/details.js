@@ -1,0 +1,87 @@
+// La fiche d'un style : tout ce qu'il fait. Pour une copie, la vidéo d'origine est à côté, détail par détail, pour voir ce qui est pareil et ce qui ne l'est pas.
+import { q, E, avis, rate, regler, ecran, auDepart, pages, aller, demander, retour, enregistrer, neuf as nouveau, decouvrir } from './base.js'; import { icone, aigle, ech, el, pluriel, duree } from './outils.js';
+import { TEXTES, POLICES, MOMENTS, COUPES, POSITIONS, PARLE, FIXES } from './styles.js'; import { infos } from './effets.js'; import { dessin, garderSons, lireSons, wavDe } from './sons.js'; import { apercu, vitrine, petitFilm, jouerEffet, couperSons } from './apercu.js'; import { nettoyerReleve } from './releve.js';
+
+const ecrit = s => s.textes !== 'aucun', part = (v, zero) => Math.abs(v - 1) < 0.015 ? zero : `${v > 1 ? '+' : '−'} ${Math.round(Math.abs(v - 1) * 100)} %`, sec = v => `${v.toFixed(1).replace('.', ',')} s`;
+/// Chaque réglage d'un style, en clair. dit(s) : ce que le style fait vraiment, jamais ce que l'IA en dit ; rien quand il ne sert pas
+export const REGLES = {
+  textes: ['Forme', 'texte', s => TEXTES[s.textes].nom], police: ['Écriture', 'texte', s => ecrit(s) && POLICES[s.police].nom], taille: ['Taille', 'texte', s => ecrit(s) && part(s.taille, 'Normale')], majuscules: ['Majuscules', 'texte', s => ecrit(s) && (s.majuscules ? 'Oui' : 'Non')],
+  position: ['Place', 'texte', s => ecrit(s) && (s.textes === 'karaoke' ? POSITIONS[s.position] : s.position === 'haut' || s.textes === 'geant' ? 'Au-dessus de la tête' : POSITIONS.bas)], couleurs: ['Couleurs', 'texte', s => ecrit(s) && [s.couleurs.texte, s.couleurs.accent, ...['cartes', 'karaoke'].includes(s.textes) ? [s.couleurs.fond] : []].join(' ')],
+  coupes: ['Aux coupes', 'image', s => COUPES[s.coupes]], rythme: ['Rythme', 'image', s => s.alterne > 1 ? `Un plan toutes les ${sec(s.rythme)}` : 'Coupé à tes silences'], image: ['Image', 'image', s => [`Couleurs ${part(s.image.saturation, "d'origine")}`, ...Math.abs(s.image.contraste - 1) < 0.015 ? [] : [`contraste ${part(s.image.contraste)}`]].join(', ')],
+  moments: ['Passages', 'image', s => PARLE.includes(s.textes) && s.textes !== 'karaoke' && s.moments.length ? s.moments.map(m => MOMENTS[m]).join(', ') : 'Aucun'], titre: ['Grand titre', 'image', s => s.titre ? 'Au début' : 'Non'],
+};
+const NOTES = { pareil: ['ok', 'Pareil'], proche: ['proche', 'Proche'], absent: ['croix', 'Pas repris'], change: ['crayon', 'Modifié'], ajoute: ['plus', 'Ajouté'] };
+const ROLES = { coupe: 'Sur les coupes', texte: 'Sur les textes', moment: 'Sur les passages', titre: 'Sur le grand titre' };
+const photo = s => ({ ...Object.fromEntries(Object.entries(REGLES).map(([k, [, , dit]]) => [k, dit(s) || ''])), ...Object.fromEntries(Object.keys(ROLES).map(k => ['s-' + k, s.sons[k]])) });
+/// Ce que l'IA a vu et ce que l'app a mesuré, prêts à être comparés. Le départ dit ce que la copie faisait avant qu'on y touche
+export const preparer = (r, d, s) => r && nettoyerReleve({ ...r, vus: d.vus, manque: d.manque, depart: photo(s) });
+
+/// Les lignes de la fiche : { nom, ou, vu, fait, note }
+export function comparer(s, r) {
+  const change = k => r && r.depart[k] != null && r.depart[k] !== photo(s)[k], rien = f => ['Aucun', 'Non', '', false].includes(f), l = [];
+  for (const [k, [nom, ou, dit]] of Object.entries(REGLES)) {
+    const fait = dit(s), vus = (r?.vus ?? []).filter(x => x.reglage === k && k !== 'rythme'); if (k === 'rythme' && r?.coupes.length > 1) { const p = r.etudie / r.coupes.length, e = s.alterne > 1 ? Math.abs(Math.log(s.rythme / p)) : 9; vus.push({ vu: `Une coupe toutes les ${sec(p)}`, note: e < 0.25 ? 'pareil' : e < 0.8 ? 'proche' : 'absent' }); }
+    if (!fait && !vus.length) continue; if (!vus.length) { l.push({ k, nom, ou, fait, note: change(k) ? 'change' : '' }); continue; }
+    vus.forEach((v, i) => l.push({ k, nom: i ? '' : nom, ou, vu: v.vu, fait: i ? '' : fait || 'Aucun texte', note: change(k) ? 'change' : rien(fait) && !/^(pas|aucun|sans|rien|non)\b/i.test(v.vu) ? 'absent' : v.note })); // l'IA a beau dire « proche » : si le style n'en fait rien, ce n'est pas repris
+  }
+  for (const v of (r?.vus ?? []).filter(x => !Object.hasOwn(REGLES, x.reglage))) l.push({ k: 'autre', nom: '', ou: 'autre', vu: v.vu, fait: '', note: v.note === 'pareil' ? 'proche' : v.note }); // aucun réglage ne sait le faire : ce n'est jamais pareil
+  return l;
+}
+/// Les sons : ce qu'on entend dans la vidéo, ce que le style joue à la place
+export function comparerSons(s, r) {
+  const change = (k, id) => r.depart['s-' + k] != null && r.depart['s-' + k] !== id;
+  return Object.entries(ROLES).flatMap(([k, ou]) => {
+    const e = r?.entendus.find(e => e.ou === k), id = s.sons[k], joue = id !== 'aucun' && infos(id) ? id : null, sert = k === 'moment' ? REGLES.moments[2](s) !== 'Aucun' : k === 'titre' ? s.titre : k === 'texte' ? ecrit(s) : true; if (!e && (!joue || !sert)) return [];
+    if (k === 'texte' && joue && s.sons.partout && PARLE.includes(s.textes)) ou = 'À chaque groupe de mots'; const x = { k, ou, joue, nom: joue ? infos(joue).nom : 'Aucun son', fois: e?.quand.length ?? 0, extrait: e?.extrait };
+    if (!r) return [{ ...x, note: '' }]; if (!e) return [{ ...x, note: change(k, id) ? 'change' : 'ajoute', dit: 'Pas repéré dans la vidéo, choisi par l\'IA' }];
+    if (change(k, id)) return [{ ...x, note: 'change' }]; if (e.etat === 'perdu' || e.id !== id) return [{ ...x, note: 'absent', dit: joue ? 'Trop mêlé à la voix. Celui-ci le remplace.' : 'Trop mêlé à la voix pour être refait' }];
+    return [{ ...x, note: e.etat !== 'proche' && e.fidele >= 0.8 ? 'pareil' : 'proche', fidele: e.fidele, dit: e.etat === 'refait' ? '' : 'Déjà dans tes effets' }];
+  });
+}
+
+// ---- de la fiche aux réglages et retour, la vidéo étudiée reste ; partout ailleurs, elle s'efface
+let suite = false; export const passer = (page, ...a) => { suite = true; return aller(page, ...a); }; export const finCopie = () => { if (suite) suite = false; else studio.finEtude(); };
+/// Garder une copie : le style, ses sons, et le relevé qui permet de la revoir
+export async function garderCopie(s, { trouves = [], releve } = {}) { await enregistrer(s); if (releve) await studio.garderReleve(s.id, releve).catch(rate); if (trouves.length) await garderSons(trouves).catch(rate); await regler({ style: s.id }); }
+
+const blob = (b, type) => URL.createObjectURL(new Blob([Uint8Array.from(atob(b), c => c.charCodeAt(0))], { type }));
+/// copie : { releve, trouves, manque, film } quand on vient d'étudier une vidéo ; de : la page d'où l'on vient ; voir : on regarde, sans rien changer
+pages.details = async (s, copie, { de = 'styles', voir } = {}) => {
+  await lireSons(); decouvrir('details'); const r = copie ? copie.releve : nettoyerReleve(await studio.releve(s.id).catch(() => null)), l = comparer(s, r), sons = comparerSons(s, r), notes = [...l, ...sons].map(x => x.note);
+  const n = el(`<div class="details ${r ? 'duel' : ''}"><div class="gauche"><div class="tuiles"></div>${r ? '<div class="frise"></div>' : ''}</div><div class="colonne"><div class="volet"></div><div class="droite pied"></div></div></div>`), z = q('.volet', n), tuiles = q('.tuiles', n);
+  const quitter = async () => { if (!copie || await demander('Jeter ce style ?', "Il n'est pas encore gardé.", 'Jeter', 'Revenir')) aller(de); }; ecran([retour(quitter), `<h1>${ech(s.nom)}</h1>`], n);
+  // un seul son à la fois, d'où qu'il vienne
+  const a = new Audio(), liens = []; let sonne = null, tic, vivant = true; const url = (b, t) => { const u = blob(b, t); liens.push(u); return u; }, taire = () => { a.pause(); couperSons(); sonne?.classList.remove('sonne'); sonne = null; }; a.onended = taire;
+  auDepart(() => { vivant = false; taire(); clearInterval(tic); a.removeAttribute('src'); for (const u of liens) URL.revokeObjectURL(u); if (copie) finCopie(); });
+  const jouer = async (b, f) => { const deja = sonne === b; taire(); if (deja) return; sonne = b; b.classList.add('sonne'); await f(); }, lire = async (src, fort = 0.8) => { a.src = src; a.volume = fort; await a.play(); };
+
+  // à gauche, les deux vidéos
+  const tuile = (nom, t, parler) => { const x = el(`<figure class="tuile"><span class="cadre"></span>${nom ? `<figcaption>${nom}</figcaption>` : ''}${parler ? `<button class="rond" aria-label="Écouter ${nom || 'ce style'}">${icone('son')}</button>` : ''}</figure>`); q('.cadre', x).append(t); if (parler) q('button', x).onclick = () => { taire(); parler(); }; tuiles.append(x); return x; };
+  let film; if (r && copie?.film) { film = petitFilm(copie.film); tuile('Original', film.toile, film.ecouter).classList.toggle('large', !r.debout); }
+  else if (r?.images.length) { const d = el(`<div class="diapo">${r.images.map(b => `<img alt="" src="data:image/jpeg;base64,${b}">`).join('')}</div>`); let i = 0; const la = () => [...d.children].forEach((x, k) => x.classList.toggle('la', k === i % d.children.length)); la(); tic = setInterval(() => { i++; la(); }, 1300); tuile('Original', d).classList.toggle('large', !r.debout); }
+  const v = r ? apercu(s) : vitrine(s); tuile(r ? 'Ta copie' : '', v.toile, () => v.mt && !v.mt.sons.length ? avis('Ce style ne met pas de sons.') : v.ecouter());
+
+  // dessous, la vidéo d'un bout à l'autre : chaque coupe, chaque son
+  if (r) {
+    const x = t => `style="left:${(t / r.etudie * 100).toFixed(2)}%"`, f = q('.frise', n), noms = r.entendus.map(e => [e.ou, e.id && infos(e.id) ? infos(e.id).nom : e.ou === 'coupe' ? 'Son de coupe' : 'Petit son', e.quand.length]);
+    f.innerHTML = `<div class="rail ${film ? 'vif' : ''}">${r.coupes.map(t => `<i class="c" ${x(t)}></i>`).join('')}${r.entendus.flatMap(e => e.quand.map(t => `<i class="p ${e.ou}" ${x(t)} title="${duree(t)}"></i>`)).join('')}<i class="ici" hidden></i></div><div class="legende-frise"><span>${duree(r.etudie)}</span><span><i class="c"></i>${pluriel(r.coupes.length, 'coupe')}</span>${noms.map(([k, t, nb]) => `<span><i class="p ${k}"></i>${ech(t)}, ${nb} fois</span>`).join('')}${r.gris > 0.04 ? `<span>${Math.round(r.gris * 100)} % en noir et blanc</span>` : ''}</div>`;
+    if (film) { const ici = q('.ici', f), m = film.toile; ici.hidden = false; tic = setInterval(() => { ici.style.left = `${Math.min(100, m.currentTime / r.etudie * 100)}%`; }, 60); q('.rail', f).onclick = e => { const b = e.currentTarget.getBoundingClientRect(), t = Math.max(0, (e.clientX - b.left) / b.width * r.etudie - 0.3); taire(); film.ecouter(); m.currentTime = t; }; }
+  }
+
+  // à droite, tout le reste
+  const marque = k => k ? `<em class="marque m-${k}">${icone(NOTES[k][0])}${NOTES[k][1]}</em>` : '', valeur = t => /^#/.test(t) ? `<span class="pastilles">${t.split(' ').map(c => `<i style="background:${/^#[0-9a-f]{6}$/.test(c) ? c : '#000'}"></i>`).join('')}</span>` : ech(t);
+  const ligne = x => `<div class="trait-style"><b>${x.nom}</b><div>${x.vu ? `<p>${ech(x.vu)}</p>` : ''}${x.fait ? `<p class="${x.vu ? 'fait' : ''}">${x.vu ? aigle() : ''}${valeur(x.fait)}</p>` : ''}</div>${marque(x.note)}</div>`, bloc = (t, ou) => { const k = l.filter(x => x.ou === ou); return k.length ? `<h2>${t}</h2><div class="bloc traits">${k.map(ligne).join('')}</div>` : ''; };
+  const ecoute = (i, quoi, t) => `<button class="gros petit calme" data-i="${i}" data-quoi="${quoi}">${icone('lecture')}${t}</button>`, compte = Object.keys(NOTES).map(k => [k, notes.filter(x => x === k).length]).filter(([, c]) => c), reste = [...l.some(x => x.ou === 'autre') || !r?.manque ? [] : [r.manque]];
+  z.innerHTML = `${r && compte.length ? `<div class="bilan">${compte.map(([k, c]) => `<span class="m-${k}"><b>${c}</b>${NOTES[k][1].toLowerCase()}${c > 1 && k !== 'absent' ? 's' : ''}</span>`).join('')}</div>` : ''}<p class="en-bref">${ech(s.phrase)}</p>
+    <h2>Sons</h2><div class="bloc traits">${sons.map((x, i) => `<div class="son-style"><span class="forme">${x.joue ? dessin(x.joue) : icone('son')}</span><div><b>${ech(x.nom)}</b><small>${x.ou}${x.fois ? ` · ${x.fois} fois dans la vidéo` : ''}${x.fidele ? ` · fidèle à ${Math.round(x.fidele * 100)} %` : ''}</small>${x.dit ? `<small>${x.dit}</small>` : ''}<div class="rang">${x.extrait ? ecoute(i, 'vrai', 'Original') : ''}${x.joue ? ecoute(i, 'copie', x.extrait ? 'Copie' : 'Écouter') : ''}</div></div>${marque(x.note)}</div>`).join('') || `<p>${r ? 'Aucun effet sonore qui revient dans cette vidéo.' : 'Ce style ne met pas de sons.'}</p>`}
+      ${r?.fond ? `<div class="son-style"><span class="forme">${icone('note')}</span><div><b>${ech(r.fond.nom)}</b><small>Musique de fond, refaite dans la même ambiance. Elle va dans « Sons ».</small><div class="rang">${r.fond.extrait ? ecoute('fond', 'vrai', 'Original') : ''}${ecoute('fond', 'copie', 'Copie')}</div></div>${marque('proche')}</div>` : ''}${sons.some(x => x.joue) ? `<div class="trait-style"><b>Volume</b><div><p>${Math.round(s.sons.volume * 100)} %</p></div></div>` : ''}</div>${r ? '<p class="doux mot">Un son joué une ou deux fois seulement n\'est pas repéré.</p>' : ''}
+    ${bloc('Textes', 'texte')}${bloc('Image', 'image')}${bloc('Aucun réglage ne sait le faire', 'autre')}${reste.length ? `<h2>Ce qui ne passe pas</h2><div class="bloc"><p>${ech(reste[0])}</p></div>` : ''}${s.consigne ? `<h2>Conseils pour l'IA</h2><div class="bloc"><p>${ech(s.consigne)}</p></div>` : ''}${copie?.trouves?.length ? '<p class="doux mot">Garde ce style, et ses sons rejoignent aussi la communauté. Ta vidéo, elle, ne part pas.</p>' : ''}`;
+  const faits = {}; z.onclick = e => { const b = e.target.closest('[data-quoi]'); if (!b) return; const f = b.dataset.i === 'fond', x = f ? r.fond : sons[b.dataset.i];
+    jouer(b, async () => { if (b.dataset.quoi === 'vrai') return lire(faits['v' + b.dataset.i] ??= url(x.extrait, 'audio/wav')); if (f) { const u = faits.fond ??= await wavDe(x.recette).then(w => { const u = URL.createObjectURL(new Blob([w], { type: 'audio/wav' })); liens.push(u); return u; }); if (sonne === b && vivant) await lire(u, 0.6); return; } jouerEffet(x.joue, 1); setTimeout(() => { if (sonne === b) taire(); }, 300 + (infos(x.joue).recette?.duree ?? infos(x.joue).duree ?? 1) * 1000); }).catch(rate); };
+
+  const pied = q('.pied', n), b = (t, i, f, c = 'calme') => { const x = el(`<button class="gros ${c}">${icone(i)}${t}</button>`); x.onclick = () => Promise.resolve(f()).catch(rate); pied.append(x); return x; }; if (voir) return pied.remove();
+  if (copie) { b('Jeter', 'corbeille', quitter); b('Modifier', 'crayon', () => passer('ajuster', s, { neuf: true, ...copie })); b('Garder', 'ok', async () => { await garderCopie(s, copie); avis(`« ${s.nom} » est gardé et choisi pour tes prochaines vidéos.`); aller('styles'); }, ''); }
+  else { b(s.perso ? 'Modifier' : 'Faire ma version', 'crayon', () => aller('ajuster', s)); b('Choisir', 'ok', async () => { await regler({ style: s.id }); avis(`Tes prochaines vidéos : « ${s.nom} ».`); aller(de); }, ''); }
+};
+/// Sur la carte d'un style : ouvrir sa fiche
+export const versDetails = (c, s, o, premier) => { const b = el(`<button class="vers-details" aria-label="Détails de ${ech(s.nom)}">${icone('liste')}Détails${premier ? nouveau('details') : ''}</button>`), t = q('.toile', c); b.onclick = () => aller('details', s, null, o); t.after(b); t.onclick = e => { if (!e.target.closest('button')) b.click(); }; };

@@ -1,19 +1,35 @@
 // Fabriqué avec la page « Mode d'emploi » du site : ne le corrige pas à la main.
 // Un bouton : sa place sur la photo (x, y, l, h) et celle de son numéro (px, py), en %.
 export const CHAPITRES = [
-  { id: "claude", court: "Claude", titre: "Branche ton Claude", phrase: "C'est lui qui monte. Avec ton abonnement, tu ne paies rien ici.", ecrans: [
-    { photo: "claude", nom: "Mon Claude", l: 1280, boutons: [
-      {"nom":"Étape 1","quoi":"Pas encore Claude Code ? Le bouton t'ouvre sa page officielle.","x":20,"y":11.6,"l":25,"h":5.4,"px":20,"py":11.6},
-      {"nom":"Ouvrir Claude Code","quoi":"Connecte-toi dans sa fenêtre, puis reviens. Aqui Studio le voit tout seul.","x":23.91,"y":29.14,"l":12.72,"h":4.15,"px":23.91,"py":29.14},
-      {"nom":"Étape 3","quoi":"Touche « Utiliser mon Claude », et c'est prêt.","x":20,"y":34.4,"l":25,"h":5.4,"px":20,"py":34.4},
+  { id: "claude", court: "Ton IA", titre: "Choisis ton IA", phrase: "C'est elle qui monte. La nôtre, ou la tienne.", ecrans: [
+    { photo: "ia", nom: "Les quatre", neuf: 1, l: 1280, boutons: [
+      {"nom":"Aqui Studio","quoi":"Bientôt : notre IA intégrée montera la vidéo pour toi.","ouvert":"Notre IA intégrée monte la vidéo pour toi. Rien à installer.","x":18.91,"y":14.36,"l":18.91,"h":21.28,"px":18.91,"py":14.36},
+      {"nom":"Claude","quoi":"Avec ton abonnement, ou une clé.","x":38.91,"y":14.36,"l":18.91,"h":21.28,"px":38.91,"py":14.36},
+      {"nom":"ChatGPT","quoi":"Avec ton compte, même gratuit.","neuf":1,"x":58.91,"y":14.36,"l":18.91,"h":21.28,"px":58.91,"py":14.36},
+      {"nom":"Gemini","quoi":"Gratuit, avec ton compte Google.","neuf":1,"x":78.91,"y":14.36,"l":18.91,"h":21.28,"px":78.91,"py":14.36},
+      {"nom":"Continuer avec Google","quoi":"Ton compte garde tes montages.","x":20.31,"y":49.24,"l":16.99,"h":5.24,"px":20.31,"py":49.24},
       {"nom":"Pas encore d'IA","quoi":"Orange : rien n'est branché. Touche-le pour revenir ici.","x":0.94,"y":91.69,"l":14.84,"h":6.64,"px":1.3,"py":91.69},
-      {"nom":"Sans Claude","quoi":"Bientôt : l'aigle montera avec ton compte.","ouvert":"L'aigle monte avec ton compte. Rien à installer.","x":66.8,"y":8.4,"l":31,"h":20.2,"px":66.8,"py":8.4},
+    ] },
+    { photo: "claude", nom: "Claude", l: 1280, boutons: [
+      {"nom":"Étape 1","quoi":"Pas encore Claude Code ? Le bouton t'ouvre sa page officielle.","x":20.31,"y":45.16,"l":76.09,"h":3.81,"px":20.31,"py":45.16},
+      {"nom":"Ouvrir Claude Code","quoi":"Connecte-toi dans sa fenêtre, puis reviens. Aqui Studio le voit tout seul.","x":23.91,"y":58.59,"l":12.72,"h":4.15,"px":23.91,"py":58.59},
+      {"nom":"Étape 3","quoi":"Touche « Utiliser mon Claude », et c'est prêt.","x":20.31,"y":64.88,"l":76.09,"h":3.81,"px":20.31,"py":64.88},
     ] },
     { photo: "claude-cle", nom: "Avec une clé", l: 1280, boutons: [
-      {"nom":"J'ai une clé API","quoi":"Pour ceux qui paient Anthropic à l'usage.","x":20.31,"y":42.37,"l":43.69,"h":2.42,"px":20.31,"py":42.37},
-      {"nom":"Créer une clé","quoi":"Ouvre le site d'Anthropic.","x":42.17,"y":56.83,"l":11.16,"h":4.15,"px":42.17,"py":56.83},
-      {"nom":"La case","quoi":"Colle ta clé ici. Elle reste protégée sur ton ordinateur.","x":20.31,"y":50.12,"l":43.69,"h":5.04,"px":20.31,"py":50.12},
-      {"nom":"Utiliser ma clé","quoi":"L'aigle monte avec elle.","x":54.11,"y":56.83,"l":9.89,"h":4.15,"px":54.11,"py":56.83},
+      {"nom":"J'ai une clé API","quoi":"Pour ceux qui paient Anthropic à l'usage.","x":20.31,"y":70.12,"l":76.09,"h":2.42,"px":20.31,"py":70.12},
+      {"nom":"Créer une clé","quoi":"Ouvre le site d'Anthropic.","x":74.58,"y":84.58,"l":11.16,"h":4.15,"px":74.58,"py":84.58},
+      {"nom":"La case","quoi":"Colle ta clé ici. Elle reste protégée sur ton ordinateur.","x":20.31,"y":77.87,"l":76.09,"h":5.04,"px":20.31,"py":77.87},
+      {"nom":"Utiliser ma clé","quoi":"L'aigle monte avec elle.","x":86.52,"y":84.58,"l":9.89,"h":4.15,"px":86.52,"py":84.58},
+    ] },
+    { photo: "chatgpt", nom: "ChatGPT", neuf: 1, l: 1280, boutons: [
+      {"nom":"Étape 1","quoi":"Pas encore ChatGPT ? Le bouton t'ouvre la page d'OpenAI.","x":20.31,"y":45.16,"l":76.09,"h":3.81,"px":20.31,"py":45.16},
+      {"nom":"Me connecter","quoi":"La page d'OpenAI s'ouvre. Connecte-toi, puis reviens.","x":23.91,"y":58.59,"l":9.62,"h":4.15,"px":23.91,"py":58.59},
+      {"nom":"Étape 3","quoi":"ChatGPT monte tes vidéos. Un compte gratuit a une limite.","x":20.31,"y":64.88,"l":76.09,"h":3.81,"px":20.31,"py":64.88},
+    ] },
+    { photo: "gemini", nom: "Gemini", neuf: 1, l: 1280, boutons: [
+      {"nom":"Créer ma clé","quoi":"Ouvre le site de Google. Copie la clé, puis reviens.","x":20.31,"y":49.07,"l":76.09,"h":4.15,"px":20.31,"py":49.07},
+      {"nom":"La case","quoi":"Colle ta clé ici. Elle reste protégée sur ton ordinateur.","x":20.31,"y":54.88,"l":76.09,"h":5.04,"px":20.31,"py":54.88},
+      {"nom":"Utiliser Gemini","quoi":"L'aigle essaie ta clé, puis monte avec elle.","x":20.31,"y":61.58,"l":76.09,"h":4.15,"px":20.31,"py":61.58},
     ] },
   ] },
   { id: "accueil", court: "Accueil", titre: "Fais le tour", phrase: "Deux grands boutons, un menu. C'est tout.", ecrans: [
@@ -190,6 +206,7 @@ export const CHAPITRES = [
       {"nom":"Ajouter un style","quoi":"Un lien, une vidéo, ou tes mots.","x":18.91,"y":8.33,"l":18.67,"h":69.35,"px":18.91,"py":8.33},
       {"nom":"Importer mes styles","quoi":"Ceux que ton Claude connaît déjà.","neuf":1,"x":38.98,"y":8.33,"l":18.67,"h":69.35,"px":38.98,"py":8.33},
       {"nom":"Mon style","quoi":"Celui de tes prochaines vidéos.","x":59.06,"y":73.11,"l":11.17,"h":4.39,"px":59.06,"py":73.11},
+      {"nom":"Détails","quoi":"Tout ce que fait ce style : sons, textes, coupes.","neuf":1,"x":67.26,"y":9.52,"l":9.69,"h":3.45,"px":72.11,"py":9.52},
       {"nom":"Choisir","quoi":"Prends celui-là.","x":79.14,"y":73.11,"l":11.17,"h":4.39,"px":79.14,"py":73.11},
       {"nom":"Le son","quoi":"Regarde l'exemple avec ses bruits.","x":90.94,"y":72.93,"l":3.13,"h":4.76,"px":92.5,"py":72.93},
       {"nom":"Le crayon","quoi":"Fais ta version.","x":94.69,"y":72.93,"l":3.13,"h":4.76,"px":97.82,"py":75.31},
@@ -204,6 +221,17 @@ export const CHAPITRES = [
       {"nom":"Son nom","quoi":"Laisse vide, il en trouve un.","x":30.31,"y":41.86,"l":39.38,"h":5.04,"px":30.31,"py":41.86},
       {"nom":"Créer le style","quoi":"Il copie les textes, les coupes et les sons.","x":30.31,"y":50.7,"l":39.38,"h":5.68,"px":30.31,"py":50.7},
       {"nom":"J'ai déjà un fichier","quoi":"Ouvre un style qu'on t'a envoyé.","x":30.31,"y":58.29,"l":39.38,"h":3.2,"px":30.31,"py":58.29},
+    ] },
+    { photo: "details", nom: "Vérifier", neuf: 1, l: 1280, boutons: [
+      {"nom":"Original","quoi":"La vidéo que tu as choisie.","x":1.88,"y":8.1,"l":24.09,"h":79.03,"px":1.88,"py":8.1},
+      {"nom":"Ta copie","quoi":"Le style que l'aigle en a tiré.","x":27.06,"y":8.1,"l":24.09,"h":79.03,"px":27.06,"py":8.1},
+      {"nom":"La ligne","quoi":"Chaque trait, une coupe. Chaque point, un son. Touche-la pour y aller.","x":1.88,"y":89.03,"l":49.27,"h":5.48,"px":1.88,"py":89.03},
+      {"nom":"Le bilan","quoi":"Ce qui est pareil, proche, ou pas repris.","x":53.65,"y":8.81,"l":44.17,"h":4.86,"px":53.65,"py":8.81},
+      {"nom":"Original","quoi":"Le son de la vraie vidéo.","x":60.68,"y":31.84,"l":7.79,"h":3.91,"px":60.68,"py":31.84},
+      {"nom":"Copie","quoi":"Le même son, refait pour toi.","x":69.09,"y":31.84,"l":6.63,"h":3.91,"px":75.72,"py":33.8},
+      {"nom":"Jeter","quoi":"Il te demande avant.","x":65.86,"y":91.7,"l":9.19,"h":5.68,"px":65.86,"py":91.7},
+      {"nom":"Modifier","quoi":"Change ce qui ne te va pas.","x":75.84,"y":91.7,"l":11.05,"h":5.68,"px":81.37,"py":91.7},
+      {"nom":"Garder","quoi":"Il devient ton style.","x":87.67,"y":91.7,"l":10.3,"h":5.68,"px":97.97,"py":94.54},
     ] },
     { photo: "importer", nom: "Importer", neuf: 1, l: 1280, boutons: [
       {"nom":"Voir mes styles","quoi":"C'est fini : ils sont rangés.","x":75.22,"y":11.8,"l":12.91,"h":5.68,"px":75.22,"py":11.8},
@@ -235,9 +263,9 @@ export const CHAPITRES = [
       {"nom":"Volume","quoi":"Zéro : plus aucun effet.","x":73.7,"y":60.33,"l":24.11,"h":1.9,"px":97.81,"py":61.28},
       {"nom":"À chaque groupe de mots","quoi":"Un bruit à chaque fois.","x":94.22,"y":64.16,"l":3.59,"h":3.21,"px":97.81,"py":65.77},
       {"nom":"Conseils pour l'IA","quoi":"« Mets en valeur les chiffres. »","x":68.44,"y":74.48,"l":29.38,"h":14.63,"px":68.44,"py":74.48},
-      {"nom":"Écouter","quoi":"Joue l'exemple.","x":75.95,"y":92.16,"l":3.13,"h":4.76,"px":77.52,"py":92.16},
-      {"nom":"La flèche","quoi":"En fait un fichier à envoyer.","x":79.85,"y":92.16,"l":3.13,"h":4.76,"px":81.41,"py":96.92},
-      {"nom":"La corbeille","quoi":"Tes vidéos déjà faites ne changent pas.","x":83.76,"y":92.16,"l":3.13,"h":4.76,"px":85.33,"py":92.16},
+      {"nom":"Écouter","quoi":"Joue l'exemple.","x":72.04,"y":92.16,"l":3.13,"h":4.76,"px":73.61,"py":92.16},
+      {"nom":"La flèche","quoi":"En fait un fichier à envoyer.","x":75.95,"y":92.16,"l":3.13,"h":4.76,"px":77.52,"py":96.92},
+      {"nom":"La corbeille","quoi":"Tes vidéos déjà faites ne changent pas.","x":79.85,"y":92.16,"l":3.13,"h":4.76,"px":81.41,"py":92.16},
       {"nom":"Garder","quoi":"Enregistre.","x":87.67,"y":91.7,"l":10.3,"h":5.68,"px":97.97,"py":94.54},
     ] },
     { photo: "communaute", nom: "Communauté", l: 1280, boutons: [
@@ -296,6 +324,8 @@ export const SOUCIS = [
   ["Ma bulle cache mon écran","Touche « <a href=\"#editer\">Éditer</a> », puis fais glisser ta bulle ailleurs."],
   ["Un mot est mal écrit","Touche « À la main », puis <a href=\"#ed-textes\">Textes</a> : touche le mot et corrige."],
   ["Je n'aime pas le résultat","Touche « <a href=\"#ed-montage\">Avec l'IA</a> » et dis-lui quoi changer. La flèche en haut annule."],
+  ["Mon IA dit que la limite est atteinte","Un compte gratuit a une limite. Attends, ou <a href=\"#ia\">choisis une autre IA</a>."],
+  ["Je ne vois pas ce qui manque dans ma copie","Dans « Styles », touche « <a href=\"#details\">Détails</a> » sur ton style."],
   ["Où est ma vidéo ?","<a href=\"#reglages\">Réglages</a>, puis « Ouvrir le dossier »."],
   ["Ça bloque encore","Pose ta question sur <a href=\"https://www.tiktok.com/@aquidev\">TikTok</a>."]
 ];

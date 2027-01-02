@@ -2,12 +2,12 @@
 import { app, BrowserWindow, desktopCapturer, dialog, globalShortcut, ipcMain, Menu, Notification, protocol, safeStorage, screen, session, shell, systemPreferences } from 'electron';
 import fs from 'node:fs'; import fsp from 'node:fs/promises'; import path from 'node:path'; import { Readable } from 'node:stream'; import { fileURLToPath, pathToFileURL } from 'node:url';
 import { execFile, spawn } from 'node:child_process';
-import * as ia from './ia.js'; import * as service from './service.js'; import * as maj from './maj.js'; import * as lecompte from './compte.js'; import * as trouver from './trouver.js'; import { CONSIGNES } from './ui/montage.js'; import { nettoyerRecette, empreinteDe } from './ui/effets.js'; import { nettoyerFond } from './ui/fond.js';
+import * as ia from './ia.js'; import * as codex from './codex.js'; import * as service from './service.js'; import * as maj from './maj.js'; import * as lecompte from './compte.js'; import * as trouver from './trouver.js'; import { CONSIGNES } from './ui/montage.js'; import { nettoyerRecette, empreinteDe } from './ui/effets.js'; import { nettoyerFond } from './ui/fond.js';
 
 const ICI = path.dirname(fileURLToPath(import.meta.url));
 const MAC = process.platform === 'darwin', LINUX = process.platform === 'linux', { VERIF, ESSAI, version: VERSION, base: SOCLE } = globalThis.depart; // préparé par depart.js
 const DOSSIER = ESSAI ? path.join(ESSAI, 'videos') : path.join(app.getPath('videos'), 'Aqui Studio');
-const REGLAGES = path.join(app.getPath('userData'), 'reglages.json'), STYLES = path.join(app.getPath('userData'), 'styles.json'), ETUDE = path.join(app.getPath('userData'), 'etude'), MUSIQUES = path.join(DOSSIER, '_musiques'), FILMS = path.join(app.getPath('userData'), 'films'), PARTAGES = path.join(app.getPath('userData'), 'partages.json'), SONS = path.join(app.getPath('userData'), 'sons.json'), SONS_PUBLICS = path.join(app.getPath('userData'), 'sons-publics.json');
+const REGLAGES = path.join(app.getPath('userData'), 'reglages.json'), STYLES = path.join(app.getPath('userData'), 'styles.json'), ETUDE = path.join(app.getPath('userData'), 'etude'), RELEVES = path.join(app.getPath('userData'), 'releves'), MUSIQUES = path.join(DOSSIER, '_musiques'), FILMS = path.join(app.getPath('userData'), 'films'), PARTAGES = path.join(app.getPath('userData'), 'partages.json'), SONS = path.join(app.getPath('userData'), 'sons.json'), SONS_PUBLICS = path.join(app.getPath('userData'), 'sons-publics.json');
 let fen, barre, source, souris;
 
 protocol.registerSchemesAsPrivileged([{ scheme: 'app', privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true, corsEnabled: true } }]);
@@ -54,7 +54,7 @@ app.on('web-contents-created', (_, w) => {
 const dire = (canal, x) => fen && !fen.isDestroyed() && fen.webContents.send(canal, x);
 
 if (ESSAI && MAC) app.setActivationPolicy('accessory'); // un essai ne prend ni l'écran ni le clavier
-app.whenReady().then(() => {
+app.whenReady().then(() => { viderEtude().catch(() => {}); // une vidéo étudiée ne survit pas à l'app
   fs.mkdirSync(DOSSIER, { recursive: true });
   protocol.handle('app', servir);
   const permis = ['media', 'display-capture', 'fullscreen', 'clipboard-sanitized-write'];
@@ -140,7 +140,7 @@ rep('garderFond', async (octets, titre, de) => { const l = await mesMusiques(), 
 const mesStyles = () => lireJson(STYLES, []);
 rep('styles', mesStyles);
 rep('garderStyle', async s => { idOk(s.id); await changer(STYLES, [], l => [...l.filter(x => x.id !== s.id), s]); });
-rep('jeterStyle', async id => { idOk(id); await changer(STYLES, [], l => l.filter(x => x.id !== id)); for (const f of [id, id + '-public']) await fsp.rm(leFilm(f), { force: true }); });
+rep('jeterStyle', async id => { idOk(id); await changer(STYLES, [], l => l.filter(x => x.id !== id)); for (const f of [id, id + '-public']) await fsp.rm(leFilm(f), { force: true }); await fsp.rm(leReleve(id), { force: true }); });
 
 // les petites vidéos qui montrent un style : la sienne, ou celle d'un style de la communauté (gardée ici après la première fois)
 const leFilm = id => path.join(FILMS, idOk(id) + '.mp4'), estMp4 = b => b.length > 1000 && b.length < 4e6 && b.subarray(4, 8).toString('latin1') === 'ftyp';
@@ -189,6 +189,10 @@ rep('etudier', async ({ lien, chemin }) => {
   const nom = (await fsp.readdir(ETUDE)).find(f => /^video\.(mp4|webm|mkv|mov)$/.test(f)); if (!nom) throw new Error('Cette vidéo est trop longue ou introuvable. Choisis-en une de moins de 15 minutes.'); return { nom, titre: '', source: u.href.split('?')[0] };
 });
 rep('finEtude', () => { telechargement?.kill(); return viderEtude(); });
+// le relevé d'une copie : il sert à la comparer à l'original, il ne quitte pas cet ordinateur
+const leReleve = id => path.join(RELEVES, idOk(id) + '.json');
+rep('releve', id => lireJson(leReleve(id), null));
+rep('garderReleve', async (id, r) => { const f = leReleve(id); if (JSON.stringify(r).length > 6e6) throw new Error('Ce relevé est trop gros.'); await fsp.mkdir(RELEVES, { recursive: true }); await ecrireJson(f, r); });
 const trouverOutil = nom => { for (const d of MAC ? ['/opt/homebrew/bin', '/usr/local/bin', path.join(app.getPath('home'), '.local/bin')] : (process.env.PATH ?? '').split(path.delimiter)) { const f = path.join(d, nom + (MAC || LINUX ? '' : '.exe')); if (path.isAbsolute(d) && fs.existsSync(f)) return f; } return null; };
 
 rep('sources', async () => {
@@ -228,18 +232,24 @@ rep('etatBarre', x => { if (barre && !barre.isDestroyed()) barre.webContents.sen
 
 // ---- réglages et IA
 const reglages = () => lireJson(REGLAGES, {});
-rep('reglages', async () => { const { cle, jeton, compte, ...r } = await reglages(); return { ...r, aUneCle: !!cle }; });
-rep('regler', async x => { const { cle, jeton, compte, aUneCle, ...r } = x; await changer(REGLAGES, {}, avant => ({ ...avant, ...r })); });
+rep('reglages', async () => { const { cle, cleGemini, jeton, compte, ...r } = await reglages(); return { ...r, aUneCle: !!cle, aGemini: !!cleGemini }; });
+rep('regler', async x => { const { cle, cleGemini, jeton, compte, aUneCle, aGemini, ...r } = x; await changer(REGLAGES, {}, avant => ({ ...avant, ...r })); });
 rep('cle', async k => {
   if (!k) return changer(REGLAGES, {}, ({ cle, ...r }) => r);
   if (!safeStorage.isEncryptionAvailable()) throw new Error("L'ordinateur ne peut pas protéger la clé, elle n'est pas gardée.");
   await changer(REGLAGES, {}, avant => ({ ...avant, cle: safeStorage.encryptString(k.trim()).toString('base64') }));
 });
+rep('gemini', async k => { // essayée chez Google avant d'être gardée, chiffrée comme l'autre ; sans clé : on l'oublie
+  const cle = String(k ?? '').trim(); if (!cle) return changer(REGLAGES, {}, ({ cleGemini, ...r }) => r); await ia.essayerGemini(cle); await cacher('cleGemini', cle);
+});
 rep('claude', () => ia.statut());
+rep('chatgpt', () => codex.statut());
+rep('entrerChatGPT', async () => { const ok = await codex.entrer(ouvrirPage); if (!ESSAI && ok && fen) { if (fen.isMinimized()) fen.restore(); fen.show(); app.focus({ steal: true }); } return ok; }); // la page d'OpenAI, dans le vrai navigateur
+rep('annulerChatGPT', () => codex.annuler());
 /// Sur Linux, chaque bureau a son terminal : on prend le premier qui est installé
 const terminal = bin => { for (const [nom, ...args] of [['x-terminal-emulator', '-e'], ['gnome-terminal', '--'], ['konsole', '-e'], ['xfce4-terminal', '-x'], ['xterm', '-e']]) { const t = trouverOutil(nom); if (t) return new Promise((oui, non) => { const p = spawn(t, [...args, bin], { detached: true, stdio: 'ignore' }); p.once('spawn', () => { p.unref(); oui(); }); p.once('error', non); }); } throw new Error('Ouvre ton terminal et tape : claude'); };
 rep('ouvrirClaude', async () => { const bin = await ia.trouverClaude(); if (!bin) throw new Error("Claude Code n'est pas encore installé."); if (MAC) execFile('open', ['-a', 'Terminal', bin]); else if (LINUX) await terminal(bin); else await shell.openPath(bin); }); // le vrai Claude Code, tel quel : c'est lui qui demande la connexion
-const SITES = { claude: 'https://code.claude.com/docs/en/setup', cles: 'https://platform.claude.com/settings/keys', tiktok: 'https://www.tiktok.com/tiktokstudio/upload', instagram: 'https://www.instagram.com/', facebook: 'https://www.facebook.com/reels/create', linkedin: 'https://www.linkedin.com/feed/?shareActive=true', youtube: 'https://studio.youtube.com/', magnetoscope: 'https://github.com/yt-dlp/yt-dlp' };
+const SITES = { claude: 'https://code.claude.com/docs/en/setup', cles: 'https://platform.claude.com/settings/keys', chatgpt: MAC ? 'https://chatgpt.com/download/' : 'https://learn.chatgpt.com/docs/codex/cli', gemini: 'https://aistudio.google.com/apikey', tiktok: 'https://www.tiktok.com/tiktokstudio/upload', instagram: 'https://www.instagram.com/', facebook: 'https://www.facebook.com/reels/create', linkedin: 'https://www.linkedin.com/feed/?shareActive=true', youtube: 'https://studio.youtube.com/', magnetoscope: 'https://github.com/yt-dlp/yt-dlp' };
 const CHEZ_NOUS = { confidentialite: '/confidentialite.html', compte: '/montages' }, ouvrirPage = u => { if (ESSAI) globalThis.pageOuverte = u; else return shell.openExternal(u); };
 rep('site', nom => { if (Object.hasOwn(CHEZ_NOUS, nom) && service.adresse()) return ouvrirPage(new URL(CHEZ_NOUS[nom], service.adresse()).href); if (Object.hasOwn(SITES, nom)) return ouvrirPage(SITES[nom]); });
 rep('dossierVideos', () => shell.openPath(DOSSIER));
@@ -260,12 +270,12 @@ rep('compteur', async () => { if (!service.adresse()) return { ouvert: false }; 
 rep('annulerEntree', () => lecompte.annuler());
 rep('sortir', async () => { try { await avecCompte('/v1/compte/sortir', { corps: {} }); } catch (e) { if (e.statut !== 401) console.error('compte :', e.message); } await oublierCompte(); });
 rep('supprimerCompte', async () => { await avecCompte('/v1/compte/supprimer', { corps: {} }); await oublierCompte(); }); // ses styles et ses sons partagés partent avec
-let arretIA; rep('arreterIA', () => arretIA?.abort());
+const CLES = { cle: 'cle', gemini: 'cleGemini' }; let arretIA; rep('arreterIA', () => arretIA?.abort());
 rep('decider', async ({ moyen, tache, donnees, images, montage }) => {
   if (!Object.hasOwn(CONSIGNES, tache)) throw new Error('refusé');
   if (moyen === 'compte') return avecCompte('/v1/montages', { attente: 330000, corps: { tache, donnees, images, montage } });
   let der = 0; const suivre = tache === 'montage' ? t => { const h = Date.now(); if (h - der > 80) { der = h; dire('ia', t); } } : undefined; arretIA = new AbortController(); // la réponse part vers l'éditeur pendant que l'IA l'écrit
-  return ia.decider({ moyen, texte: CONSIGNES[tache](donnees), images, cle: moyen === 'cle' ? await secret('cle') : null, vide: app.getPath('temp'), suivre, arret: arretIA.signal });
+  return ia.decider({ moyen, texte: CONSIGNES[tache](donnees), images, cle: Object.hasOwn(CLES, moyen ?? '') ? await secret(CLES[moyen]) : null, vide: app.getPath('temp'), suivre, arret: arretIA.signal });
 });
 
 // ---- prévenir quand un long travail est fini, seulement si l'app n'est pas devant. Le dock ou la barre des tâches bouge aussi, au cas où les notifications sont coupées.

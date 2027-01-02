@@ -3,7 +3,7 @@ import { icone, aigle, ech, el, pluriel } from './outils.js';
 import { nettoyerStyle, trouverStyle, PAR_DEFAUT, FIXES } from './styles.js';
 
 export const q = (s, d = document) => d.querySelector(s);
-export const E = { sys: null, reg: {}, perso: [], claude: null, compteur: null, musiques: [], sons: [], nbPublics: 0, films: new Set(), partages: {}, maj: null, compte: null }; // état de l'app
+export const E = { sys: null, reg: {}, perso: [], claude: null, chatgpt: null, compteur: null, musiques: [], sons: [], nbPublics: 0, films: new Set(), partages: {}, maj: null, compte: null }; // état de l'app
 const page = q('#page'), haut = q('#haut'), menu = q('#menu'); let ranger = () => {};
 export const POIDS = 300e6; // le modèle d'écoute
 export const auDepart = f => { ranger = f; }; // f() range l'écran qu'on quitte
@@ -54,28 +54,48 @@ let ici;
 export function dessinerMenu(nom = ici) {
   ici = nom; dessinerHaut(); const e = etatIA(); menu.replaceChildren(el(`<div class="marque">${aigle()}<b>Aqui Studio</b></div>`));
   for (const [k, i, t] of MENU) { const b = el(`<button ${k === nom ? 'aria-current="page"' : ''}>${icone(i)}<span>${t}</span>${k === 'aide' ? neuf('aide') : ''}</button>`); b.onclick = () => { if (k === 'aide' && neuf('aide')) decouvrir('aide'); aller(k); }; menu.append(b); }
-  const s = el(`<button class="etat ${e.ok ? 'ok' : 'vide'}"><i></i><span><b>${ech(e.titre)}</b><small>${ech(e.sous)}</small></span></button>`); s.onclick = () => aller(e.page); menu.append(el('<div class="libre"></div>'), ...majPrete() ? [boutonMaj()] : [], s);
+  const s = el(`<button class="etat ${e.ok ? 'ok' : 'vide'}">${e.ok && e.ia ? logoIA(e.ia) : '<i></i>'}<span><b>${ech(e.titre)}</b><small>${ech(e.sous)}</small></span></button>`); s.onclick = () => aller(e.page); menu.append(el('<div class="libre"></div>'), ...majPrete() ? [boutonMaj()] : [], s);
 }
 export const majPrete = () => ['prete', 'complet'].includes(E.maj?.etat);
 /// La mise à jour est déjà là : un clic, et l'app revient toute neuve
 export function boutonMaj() { const b = el(`<button class="maj">${icone('neuf')}<span><b>Mettre à jour</b><small>Version ${ech(E.maj.version)}</small></span></button>`); b.onclick = () => { b.disabled = true; b.classList.add('part'); q('b', b).textContent = 'Un instant'; studio.installerMaj().catch(rate).finally(() => { if (E.maj.etat === 'complet') dessinerMenu(); }); }; return b; }
+// ---- les IA qu'on peut brancher, toutes à la fois ; une seule monte, celle qu'on choisit
+/// Celle de l'app d'abord : rien à installer, rien à créer
+export const IAS = { compte: { nom: 'Aqui Studio', dit: 'Notre IA intégrée monte la vidéo pour toi' }, claude: { nom: 'Claude', dit: 'Avec ton compte Claude' }, chatgpt: { nom: 'ChatGPT', dit: 'Avec ton compte, même gratuit' }, gemini: { nom: 'Gemini', dit: 'Gratuit, avec ton compte Google' } };
+/// Ce que l'aigle annonce : conseillé, ou pas encore ouvert
+export const fermee = () => !!E.compteur && !E.compteur.ouvert && E.compteur.montages == null && !E.compteur.erreur, conseil = () => `<span class="conseil ${fermee() ? 'attend' : ''}">${fermee() ? 'Bientôt' : 'Recommandé'}</span>`;
+export const logoIA = k => k === 'compte' ? aigle('logo-ia') : `<img class="logo-ia" src="logos/${k}.png" alt="">`;
+export const prete = k => k === 'claude' ? !!E.claude?.connecte || !!E.reg.aUneCle : k === 'chatgpt' ? !!E.chatgpt?.connecte : k === 'gemini' ? !!E.reg.aGemini : E.compteur?.montages > 0;
+export const choisie = () => E.reg.ia === 'cle' ? 'claude' : E.reg.ia; // sa clé Anthropic, c'est encore Claude
+/// Une IA prête devient celle qui monte. Les autres restent branchées
+export const prendreIA = async k => { await regler({ ia: k === 'claude' && E.reg.aUneCle && (E.reg.ia === 'cle' || !E.claude?.connecte) ? 'cle' : k }); dessinerMenu(); avis(`C'est bon, ${k === 'compte' ? "l'aigle" : IAS[k].nom} va monter tes vidéos.`); };
+/// Deux IA prêtes ou plus : on passe de l'une à l'autre en un clic. Sinon, rien ne s'affiche
+export function rangIA(apres) {
+  const n = el('<div class="rang-ia" role="group" aria-label="Qui monte ta vidéo"></div>'), peindre = () => { const l = Object.keys(IAS).filter(prete); n.hidden = l.length < 2; n.innerHTML = l.map(k => `<button data-ia="${k}" aria-pressed="${k === choisie()}">${logoIA(k)}<span>${IAS[k].nom}</span></button>`).join(''); };
+  n.onclick = e => { const k = e.target.closest('[data-ia]')?.dataset.ia; if (k && k !== choisie()) prendreIA(k).then(() => { peindre(); apres?.(); }).catch(rate); }; peindre(); if (!E.claude || !E.chatgpt) verifierIA().then(peindre); return n;
+}
 export function etatIA() {
   const { reg, claude: c, compteur: r } = E;
-  if (reg.ia === 'claude') return c && !c.connecte ? { ok: false, titre: 'Claude déconnecté', sous: 'Reconnecter', page: 'claude' } : { ok: true, titre: 'Mon Claude', sous: 'Prêt à monter', page: 'claude' };
-  if (reg.ia === 'cle' && reg.aUneCle) return { ok: true, titre: 'Ma clé API', sous: 'Prête à monter', page: 'claude' };
-  if (reg.ia === 'compte') { const n = r?.montages; return { ok: n > 0, titre: 'Mon compte', sous: n > 0 ? 'Prêt à monter' : r?.erreur ? 'Pas de réponse' : n === 0 ? 'Plus de montage' : r ? 'Se connecter' : 'Je regarde…', page: 'claude' }; }
+  if (reg.ia === 'claude') return c && !c.connecte ? { ok: false, titre: 'Claude déconnecté', sous: 'Reconnecter', page: 'claude' } : { ok: true, ia: 'claude', titre: 'Mon Claude', sous: 'Prêt à monter', page: 'claude' };
+  if (reg.ia === 'chatgpt') return E.chatgpt && !E.chatgpt.connecte ? { ok: false, titre: 'Mon ChatGPT', sous: 'À reconnecter', page: 'claude' } : { ok: true, ia: 'chatgpt', titre: 'Mon ChatGPT', sous: 'Prêt à monter', page: 'claude' };
+  if (reg.ia === 'cle' && reg.aUneCle) return { ok: true, ia: 'claude', titre: 'Ma clé API', sous: 'Prête à monter', page: 'claude' };
+  if (reg.ia === 'gemini' && reg.aGemini) return { ok: true, ia: 'gemini', titre: 'Mon Gemini', sous: 'Prêt à monter', page: 'claude' };
+  if (reg.ia === 'compte') { const n = r?.montages; return { ok: n > 0, ia: 'compte', titre: 'Aqui Studio', sous: n > 0 ? 'Prêt à monter' : r?.erreur ? 'Pas de réponse' : n === 0 ? 'Plus de montage' : r ? 'Se connecter' : 'Je regarde…', page: 'claude' }; }
   return { ok: false, titre: "Pas encore d'IA", sous: 'Connecter', page: 'claude' };
 }
-export const verifierClaude = async () => { E.claude = await studio.claude().catch(() => ({ installe: false, connecte: false })); if (ici) dessinerMenu(); return E.claude; };
+const verifier = k => async () => { E[k] = await studio[k]().catch(() => ({ installe: false, connecte: false })); if (ici) dessinerMenu(); return E[k]; }; let enVue;
+export const verifierClaude = verifier('claude'), verifierChatGPT = verifier('chatgpt'), verifierIA = () => enVue ??= Promise.all([verifierClaude(), verifierChatGPT()]).finally(() => { enVue = null; });
+/// Au démarrage, on ne regarde que ce qui sert : l'IA choisie, ou les deux s'il n'y a pas encore de choix
+export const verifierLaMienne = () => { const k = E.reg.ia; return !k ? (!E.claude || !E.chatgpt) && verifierIA() : k === 'claude' ? !E.claude && verifierClaude() : k === 'chatgpt' && !E.chatgpt && verifierChatGPT(); };
 export const lireCompteur = async () => {
   const moi = ++tour, r = await studio.compteur().catch(e => ({ ouvert: false, erreur: enClair(e) })), avant = E.compteur?.montages; if (moi !== tour) return E.compteur; // une lecture plus récente est partie
   E.compteur = r.erreur && avant != null ? { ...E.compteur, erreur: r.erreur } : r; if (r.ouvert && r.montages == null) E.compte = null; const k = E.compteur.montages; if (ici) dessinerMenu();
   if (k !== avant) { surSolde(avant); if (avant != null && k > avant) avis(`${pluriel(k - avant, 'montage')} de plus !`, 6); } return E.compteur;
 };
-/// Les deux portes, partout où il faut une IA : son Claude, ou son compte Aqui Studio
-export function choixIA() {
-  const n = el(`<div class="portes"><button class="porte un">${icone('prise')}<b>J'ai Claude</b><small>Gratuit, avec ton compte</small></button><button class="porte deux">${icone('personne')}<b>Je n'ai pas Claude</b><small>L'aigle monte, avec ton compte</small></button></div>`);
-  q('.un', n).onclick = () => aller('claude'); q('.deux', n).onclick = () => aller('claude', 'compte'); return n;
+/// Les portes, partout où il faut une IA. Une IA déjà branchée se prend tout de suite, puis apres() ; une autre ouvre sa page
+export function choixIA(apres) {
+  const n = el(`<div class="portes">${Object.entries(IAS).map(([k, x]) => `<button class="porte ${k === 'compte' ? 'une' : ''}" data-ia="${k}">${k === 'compte' ? conseil() : ''}${logoIA(k)}<span><b>${x.nom} ${['chatgpt', 'gemini'].includes(k) ? neuf(k) : ''}</b><small>${prete(k) && k !== 'compte' ? 'Déjà connecté' : x.dit}</small></span></button>`).join('')}</div>`);
+  n.onclick = e => { const k = e.target.closest('[data-ia]')?.dataset.ia; if (!k) return; if (apres && prete(k)) prendreIA(k).then(() => apres(k)).catch(rate); else aller('claude', k); }; if (!E.compteur) lireCompteur().then(() => q('.conseil', n)?.replaceWith(el(conseil()))); return n;
 }
 
 export const retour = f => { const b = el(`<button class="rond" aria-label="Retour">${icone('retour')}</button>`); b.onclick = f; return b; };
