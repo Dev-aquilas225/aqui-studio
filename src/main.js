@@ -15,7 +15,7 @@ if (!app.requestSingleInstanceLock() && !ESSAI) app.quit();
 app.on('second-instance', () => { if (fen) { fen.isMinimized() && fen.restore(); fen.focus(); } });
 
 // ---- fichiers servis à la page
-const TYPES = { html: 'text/html; charset=utf-8', js: 'text/javascript', mjs: 'text/javascript', css: 'text/css', wasm: 'application/wasm', svg: 'image/svg+xml', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', avif: 'image/avif', ttf: 'font/ttf', json: 'application/json',
+const TYPES = { html: 'text/html; charset=utf-8', js: 'text/javascript', mjs: 'text/javascript', css: 'text/css', wasm: 'application/wasm', svg: 'image/svg+xml', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', avif: 'image/avif', ttf: 'font/ttf', woff2: 'font/woff2', json: 'application/json',
   mp4: 'video/mp4', m4v: 'video/mp4', mov: 'video/mp4', webm: 'video/webm', mkv: 'video/x-matroska', mp3: 'audio/mpeg', m4a: 'audio/mp4', wav: 'audio/wav' };
 const CSP = "default-src 'self'; script-src 'self' 'wasm-unsafe-eval' blob:; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; media-src 'self' blob:; connect-src 'self' blob: https://huggingface.co https://*.huggingface.co https://*.hf.co; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
 const trouvees = new Map(); // ses vidéos finies, par numéro : la page ne peut ouvrir que celles qu'on lui a données
@@ -149,32 +149,34 @@ rep('garderFilm', async (id, octets) => { const b = Buffer.from(octets.buffer ??
 
 // ---- la communauté : les styles que chacun choisit de montrer, une fois validés
 const partages = () => lireJson(PARTAGES, {}), noterPartage = (id, x) => changer(PARTAGES, {}, p => { if (x) p[id] = { ...p[id], ...x }; else delete p[id]; return p; });
-rep('communaute', async () => { if (!service.adresse()) return { ouvert: false }; const { styles } = await service.appeler('/v1/styles'), garde = new Set(styles.map(s => nomPublic(s.id, s.film) + '.mp4')); for (const f of await fsp.readdir(FILMS).catch(() => [])) if (f.startsWith('pub-') && !garde.has(f)) await fsp.rm(path.join(FILMS, f), { force: true }); return { ouvert: true, styles }; }); // une vidéo retirée par son auteur disparaît aussi d'ici
+rep('communaute', async () => { if (!service.adresse()) return { ouvert: false }; const { styles, motion } = await service.appeler('/v1/styles?motion=1'), garde = new Set(styles.map(s => nomPublic(s.id, s.film) + '.mp4')); for (const f of await fsp.readdir(FILMS).catch(() => [])) if (f.startsWith('pub-') && !garde.has(f)) await fsp.rm(path.join(FILMS, f), { force: true }); return { ouvert: true, styles, motion: motion === true }; }); // une vidéo retirée par son auteur disparaît aussi d'ici
 const nomPublic = (id, n) => `pub-${id}-${n}`;
 rep('filmPublic', async (id, n) => { const nom = nomPublic(idOk(id), Number(n)); if (!fs.existsSync(leFilm(nom))) { const b = await service.telecharger(`/v1/styles/${id}/film`, 4e6); if (!estMp4(b)) throw new Error("La vidéo de ce style n'est pas lisible."); await fsp.mkdir(FILMS, { recursive: true }); await fsp.writeFile(leFilm(nom), b); } return nom; });
 rep('partages', async (relire = true) => { // où en sont mes styles : en attente, public, refusé ; la clé qui permet de les retirer ne va pas à la page
   if (relire && service.adresse()) await Promise.all(Object.entries(await partages()).map(async ([id, p]) => { try { await noterPartage(id, await service.appeler(`/v1/styles/${p.id}/etat`, { code: p.cle })); } catch (e) { if (e.statut === 404) await noterPartage(id); } }));
   return Object.fromEntries(Object.entries(await partages()).map(([id, { etat, motif }]) => [id, { etat, motif }]));
 });
-rep('partager', async (style, auteur, sansSon) => { const avant = (await partages())[idOk(style.id)], r = await avecCompte('/v1/styles', { attente: 120000, corps: { style, auteur, film: (await fsp.readFile(leFilm(style.id + (sansSon ? '-public' : '')))).toString('base64'), accord: true, ...avant && avant.etat !== 'refuse' ? { remplace: { id: avant.id, cle: avant.cle } } : {} } }); await noterPartage(style.id, { id: r.id, cle: r.cle, etat: r.etat, motif: '' });
+// la vraie musique est à la personne : seule la recette part, jamais le nom de son fichier
+const sansFichier = s => { if (!s?.musique?.fichier) return s; const { fichier, nom, ...m } = s.musique, { musique, ...x } = s; return m.recette ? { ...x, musique: m } : x; };
+rep('partager', async (style, auteur, sansSon) => { style = sansFichier(style); const avant = (await partages())[idOk(style.id)], r = await avecCompte('/v1/styles', { attente: 120000, corps: { style, auteur, film: (await fsp.readFile(leFilm(style.id + (sansSon ? '-public' : '')))).toString('base64'), accord: true, ...avant && avant.etat !== 'refuse' ? { remplace: { id: avant.id, cle: avant.cle } } : {} } }); await noterPartage(style.id, { id: r.id, cle: r.cle, etat: r.etat, motif: '' });
   const siens = Object.keys(style.sons?.recrees ?? {}); if (siens.length) { await changer(SONS, [], l => l.map(({ prive, ...s }) => prive && !siens.includes(s.id) ? { ...s, prive } : s)); partagerSons().catch(e => console.error('sons :', e.message)); } return { etat: r.etat }; }); // ses sons partent avec lui
 rep('retirer', async id => { const p = (await partages())[id]; if (p) { try { await service.appeler(`/v1/styles/${p.id}/retirer`, { code: p.cle, corps: {} }); } catch (e) { if (e.statut !== 404) throw e; } await noterPartage(id); } });
-rep('sortirStyle', async s => { const r = await dialog.showSaveDialog(fen, { defaultPath: `${String(s.nom).replace(/[^\p{L}\p{N} -]/gu, '').trim() || 'style'}.json`, filters: [{ name: 'Style Aqui Studio', extensions: ['json'] }] }); if (r.canceled) return false; await fsp.writeFile(r.filePath, JSON.stringify({ aquiStudio: 'style', ...s }, null, 1)); return true; });
+rep('sortirStyle', async s => { const r = await dialog.showSaveDialog(fen, { defaultPath: `${String(s.nom).replace(/[^\p{L}\p{N} -]/gu, '').trim() || 'style'}.json`, filters: [{ name: 'Style Aqui Studio', extensions: ['json'] }] }); if (r.canceled) return false; await fsp.writeFile(r.filePath, JSON.stringify({ aquiStudio: 'style', ...sansFichier(s) }, null, 1)); return true; });
 rep('entrerStyle', async chemin => { const f = await choisirFichier('style', chemin); if (!f) return null; if ((await fsp.stat(f)).size > 50000) throw new Error("Ce fichier n'est pas un style."); const s = await lireJson(f); if (s?.aquiStudio !== 'style') throw new Error("Ce fichier n'est pas un style d'Aqui Studio."); return s; });
 
-// ---- les styles qu'on a déjà dans son Claude : c'est lui qui les lit et les traduit, l'app ne garde que le résultat
+// ---- les styles qu'on a déjà dans ses IA : ce sont elles qui les lisent et les traduisent, l'app ne garde que le résultat
 const MAISON = ESSAI ? process.env.AQUI_MAISON ?? path.join(ESSAI, 'maison') : app.getPath('home'); let siennes = [], partout = false, arretImport = new AbortController();
-const parSonClaude = async (moyen, texte, images = []) => (await ia.decider({ moyen: moyen === 'cle' ? 'cle' : 'claude', cle: moyen === 'cle' ? await secret('cle') : null, texte, images, vide: app.getPath('temp'), arret: arretImport.signal })).texte; // jamais avec un compte Aqui Studio
-rep('stylesClaude', async tout => { const { l, reste } = await trouver.competences(MAISON, { tout: tout === true }); siennes = l; partout = tout === true; return { l: l.map(({ cle, nom, ou }) => ({ cle, nom, ou })), reste }; }); // tout : aussi dans les dossiers que Mac protège, seulement après un clic
+const parSonIA = async (moyen, texte, images = []) => { if (!['claude', 'cle', 'chatgpt', 'gemini'].includes(moyen)) throw new Error('Connecte une IA pour lire tes styles.'); return (await ia.decider({ moyen, cle: Object.hasOwn(CLES, moyen) ? await secret(CLES[moyen]) : null, texte, images, vide: app.getPath('temp'), arret: arretImport.signal })).texte; }; // jamais avec un compte Aqui Studio
+rep('stylesIA', async tout => { const { l, reste } = await trouver.competences(MAISON, { tout: tout === true }); siennes = l; partout = tout === true; return { l: l.map(({ cle, nom, ou, ia }) => ({ cle, nom, ou, ia })), reste }; }); // tout : aussi dans les dossiers que Mac protège, seulement après un clic
 let finies = []; // ses vidéos finies : la page reçoit leurs numéros, en fait des planches, et dit lesquelles elle a pu lire
 rep('videosFinies', async cles => {
   arretImport = new AbortController(); const l = siennes.filter(c => cles.includes(c.cle)), v = await trouver.videosPour(MAISON, l, ESSAI ? path.join(MAISON, 'Movies') : app.getPath('videos'), partout); finies = v.slice(0, 24); for (const x of finies) trouvees.set(x.cle, x.f); return finies.map(x => x.cle);
 });
 rep('trierStyles', async ({ cles, vues, images, moyen }) => {
   const l = siennes.filter(c => cles.includes(c.cle)), v = vues.map(k => finies.find(x => x.cle === k)).filter(Boolean), extraits = Object.fromEntries(await Promise.all(l.map(async c => [c.cle, await trouver.extraitDe(c)])));
-  return trouver.lireTri(await parSonClaude(moyen, trouver.demandeTri(l, v, extraits), images), l, v);
+  return trouver.lireTri(await parSonIA(moyen, trouver.demandeTri(l, v, extraits), images), l, v);
 });
-rep('traduireStyle', async ({ cle, nom, quoi, mesures, images, moyen }) => { const c = siennes.find(c => c.cle === cle); if (!c) throw new Error("Ce style n'est plus dans ton Claude."); return parSonClaude(moyen, trouver.demandeStyle(await trouver.texteDe(c), CONSIGNES.style({ mesures, aime: quoi, nom })), images); });
+rep('traduireStyle', async ({ cle, nom, quoi, anime, mesures, images, moyen }) => { const c = siennes.find(c => c.cle === cle); if (!c) throw new Error("Ce style n'est plus dans ton IA."); return parSonIA(moyen, trouver.demandeStyle(await trouver.texteDe(c), CONSIGNES[anime ? 'motion_style' : 'style']({ mesures, aime: quoi, nom })), images); });
 rep('videoPourStyle', async chemin => { const f = await choisirFichier('video', chemin); if (!f) return null; const cle = 'choisie-' + Date.now().toString(36); trouvees.set(cle, f); return { cle, titre: titreDe(f) }; });
 rep('arreterImport', () => arretImport.abort());
 
@@ -267,7 +269,7 @@ const CLES = { cle: 'cle', gemini: 'cleGemini' }; let arretIA; rep('arreterIA', 
 rep('decider', async ({ moyen, tache, donnees, images, montage }) => {
   if (!Object.hasOwn(CONSIGNES, tache)) throw new Error('refusé');
   if (moyen === 'compte') return avecCompte('/v1/montages', { attente: 330000, corps: { tache, donnees, images, montage } });
-  let der = 0; const suivre = tache === 'montage' ? t => { const h = Date.now(); if (h - der > 80) { der = h; dire('ia', t); } } : undefined; arretIA = new AbortController(); // la réponse part vers l'éditeur pendant que l'IA l'écrit
+  let der = 0; const suivre = ['montage', 'motion'].includes(tache) ? t => { const h = Date.now(); if (h - der > 80) { der = h; dire('ia', t); } } : undefined; arretIA = new AbortController(); // la réponse part vers l'éditeur pendant que l'IA l'écrit
   return ia.decider({ moyen, texte: CONSIGNES[tache](donnees), images, cle: Object.hasOwn(CLES, moyen ?? '') ? await secret(CLES[moyen]) : null, vide: app.getPath('temp'), suivre, arret: arretIA.signal });
 });
 

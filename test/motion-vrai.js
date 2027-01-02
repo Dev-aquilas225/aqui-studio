@@ -1,0 +1,12 @@
+// Ta vraie IA écrit deux vidéos animées (un appel chacune) : AQUI_CLAUDE=$(which claude) npm run essai -- motion-vrai. Les vidéos finies restent dans le dossier de l'essai
+import assert from 'node:assert/strict'; import fs from 'node:fs'; import path from 'node:path';
+const IDEES = JSON.parse(process.env.AQUI_IDEES ?? 'null') ?? [{ style: 'elegance', duree: 20, format: 'v', idee: 'Une pub pour mon salon de coiffure à Cocody, rendez-vous sur WhatsApp. Coupe à 5 000 F, tresses à partir de 10 000 F.' }];
+export default async ({ js, dire, photo, attendre, dodo }) => {
+  for (const [i, x] of IDEES.entries()) {
+    await js(`await aqui.aller('motion')`); await attendre(`document.querySelectorAll('.motions canvas').length === 9`, 30); await js(`document.querySelector('[data-id=${x.style}] .prendre-style').click(); document.querySelector('#du [data-k="${x.duree}"]').click(); document.querySelector('#fo [data-k=${x.format}]').click(); const t = document.querySelector('#idee'); t.value = ${JSON.stringify(x.idee)}; t.dispatchEvent(new Event('input')); window.essai = true; document.querySelector('#creer').click()`);
+    const t0 = Date.now(); await attendre('window.essai?.m', 100); dire(`écrite en ${((Date.now() - t0) / 1000).toFixed(0)} s`); await dodo(600); const m = await js('return window.essai.m'), d = await js('return window.essai.film().duree'); dire(`${x.style}, ${d.toFixed(1)} s`, JSON.stringify(m.scenario)); assert.ok(m.scenario.scenes.length >= 4); assert.equal(m.scenario.scenes.at(-1).type, 'fin');
+    await photo(`v${i}-editeur`);
+    if (x.retouche) { const avant = JSON.stringify(m.scenario), t1 = Date.now(); await js(`const t = document.querySelector('.demande textarea'); t.value = ${JSON.stringify(x.retouche)}; t.dispatchEvent(new Event('input')); document.querySelector('.demande > button.rond[aria-label^="E"]').click()`); await attendre(`JSON.stringify(window.essai.m.scenario) !== ${JSON.stringify(avant)}`, 80); await dodo(500); dire(`retouchée en ${((Date.now() - t1) / 1000).toFixed(0)} s`, JSON.stringify(await js('return window.essai.m.scenario'))); await photo(`v${i}-retouche`); }
+    await js(`document.querySelector('.exporter').click()`); await attendre(`document.querySelector('.grand-motion video')`, 90); const f = path.join(process.env.AQUI_ESSAI, 'videos', await js('return window.essai.id'), 'final.mp4'); dire(`FICHIER ${f} ${(fs.statSync(f).size / 1e6).toFixed(1)} Mo`); await js(`document.querySelector('#ok').click()`);
+  }
+};

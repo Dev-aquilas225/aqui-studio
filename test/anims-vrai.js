@@ -1,0 +1,8 @@
+// La copie d'une vraie vidéo animée avec le vrai Claude : ce qu'il a vu, et le style obtenu
+import assert from 'node:assert/strict'; import fs from 'node:fs'; import path from 'node:path'; import { dialog } from 'electron';
+export default async ({ js, dire, photo, attendre, dodo, S }) => {
+  const V = process.env.AQUI_VIDEO; await js(`aqui.E.claude = await studio.claude(); await studio.regler({ ia: 'claude' }); aqui.E.reg.ia = 'claude'`); dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [V] });
+  await js(`await aqui.aller('ajouter', 'fichier', 'motion'); document.querySelector('.depose').click()`); await attendre(`document.querySelector('.depose b')?.textContent !== 'Dépose ta vidéo ici'`); await js(`document.querySelector('#faire').click()`); dire('étude de', path.basename(V));
+  await attendre(`document.querySelector('.details.duel canvas')`, 400); await dodo(2500); await photo('v1-copie'); dire(await js(`return document.querySelector('.bilan')?.textContent`)); dire(await js(`return document.querySelector('.details .volet').innerText.replace(/\\n+/g, ' | ')`)); for (const t of [6, 14, 24]) { await js(`const v = document.querySelector('.details video'); if (v) v.currentTime = ${t}`); await dodo(1400); await photo('v2-' + t); }
+  await js(`[...document.querySelectorAll('.details .pied button')].find(b => /Garder/.test(b.textContent)).click()`); await dodo(1200); const l = await js('return await studio.styles()'); fs.writeFileSync(path.join(S, 'style.json'), JSON.stringify(l, null, 1)); assert.equal(l.length, 1); assert.equal(l[0].motion, true); await photo('v3-garde');
+};

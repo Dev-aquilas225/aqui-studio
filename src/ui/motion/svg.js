@@ -1,0 +1,26 @@
+// Dessine du SVG simple sur la toile, image par image : groupes, chemins, ronds, rectangles, textes, dégradés et masques. Juste ce qu'il faut aux personnages.
+const lecteur = new DOMParser(), chemins = new Map(), n = (e, k, d = 0) => { const v = parseFloat(e.getAttribute(k)); return Number.isFinite(v) ? v : d; };
+const chemin = d => { let p = chemins.get(d); if (!p) { if (chemins.size > 1500) chemins.clear(); chemins.set(d, p = new Path2D(d)); } return p; };
+export const arbre = s => lecteur.parseFromString(`<svg xmlns="http://www.w3.org/2000/svg">${s}</svg>`, 'image/svg+xml').documentElement;
+const HERITE = ['fill', 'stroke', 'stroke-width', 'stroke-linecap', 'stroke-linejoin', 'font-family', 'font-weight', 'font-size', 'text-anchor', 'stroke-dasharray'];
+function transformer(c, s) { for (const [, f, a] of s.matchAll(/(\w+)\(([^)]*)\)/g)) { const v = a.split(/[\s,]+/).filter(Boolean).map(Number); if (f === 'translate') c.translate(v[0], v[1] ?? 0); else if (f === 'scale') c.scale(v[0], v[1] ?? v[0]); else if (f === 'matrix') c.transform(...v); else if (f === 'rotate') { const [r, x = 0, y = 0] = v; c.translate(x, y); c.rotate(r * Math.PI / 180); c.translate(-x, -y); } } }
+const forme = e => { const k = e.localName, p = new Path2D(); if (k === 'path') return chemin(e.getAttribute('d') ?? ''); if (k === 'circle') p.arc(n(e, 'cx'), n(e, 'cy'), n(e, 'r'), 0, 7); else if (k === 'ellipse') p.ellipse(n(e, 'cx'), n(e, 'cy'), Math.max(0, n(e, 'rx')), Math.max(0, n(e, 'ry')), 0, 0, 7); else if (k === 'rect') { const w = Math.max(0, n(e, 'width')), h = Math.max(0, n(e, 'height')); p.roundRect(n(e, 'x'), n(e, 'y'), w, h, Math.min(n(e, 'rx'), w / 2, h / 2)); } else return null; return p; };
+const boite = e => { const k = e.localName; if (k === 'circle') { const r = n(e, 'r'); return [n(e, 'cx') - r, n(e, 'cy') - r, 2 * r, 2 * r]; } if (k === 'ellipse') return [n(e, 'cx') - n(e, 'rx'), n(e, 'cy') - n(e, 'ry'), 2 * n(e, 'rx'), 2 * n(e, 'ry')]; if (k === 'rect') return [n(e, 'x'), n(e, 'y'), n(e, 'width'), n(e, 'height')]; const l = ((e.getAttribute('d') ?? '').match(/-?\d*\.?\d+/g) ?? []).map(Number); let a = 1e9, b = 1e9, x = -1e9, y = -1e9; for (let i = 0; i + 1 < l.length; i += 2) { a = Math.min(a, l[i]); x = Math.max(x, l[i]); b = Math.min(b, l[i + 1]); y = Math.max(y, l[i + 1]); } return [a, b, x - a, y - b]; };
+function encre(c, v, e, defs) { // une couleur, ou un dégradé posé sur la forme
+  const id = /^url\(#(.+)\)$/.exec(v)?.[1]; if (!id) return v; const g = defs[id]; if (!g) return 'transparent'; if (g.motif) return g.motif; const [x, y, w, h] = boite(e), lin = g.localName === 'linearGradient'; let d;
+  if (lin) d = c.createLinearGradient(x + n(g, 'x1') * w, y + n(g, 'y1') * h, x + n(g, 'x2', 1) * w, y + n(g, 'y2') * h); else d = c.createRadialGradient(x + n(g, 'cx', 0.5) * w, y + n(g, 'cy', 0.5) * h, 0, x + n(g, 'cx', 0.5) * w, y + n(g, 'cy', 0.5) * h, Math.max(1, n(g, 'r', 0.5) * Math.max(w, h)));
+  for (const s of g.children) { const o = n(s, 'stop-opacity', 1), k = s.getAttribute('stop-color'); d.addColorStop(n(s, 'offset'), o < 1 ? k + Math.round(o * 255).toString(16).padStart(2, '0') : k); } return d;
+}
+export function dessinerSvg(c, source, defs = {}) {
+  const racine = typeof source === 'string' ? arbre(source) : source; let ici = defs; for (const e of racine.querySelectorAll('clipPath,linearGradient,radialGradient')) { if (ici === defs) ici = Object.create(defs); ici[e.id] = e; }
+  const aller = (e, h) => {
+    const k = e.localName; if (['defs', 'clipPath', 'linearGradient', 'radialGradient'].includes(k)) return; let a = h; for (const x of HERITE) { const v = e.getAttribute(x); if (v != null) { if (a === h) a = { ...h }; a[x] = v; } }
+    c.save(); const tr = e.getAttribute('transform'); if (tr) transformer(c, tr); const o = e.getAttribute('opacity'); if (o != null) c.globalAlpha *= Math.min(1, Math.max(0, parseFloat(o) || 0)); const cl = /#(.+)\)/.exec(e.getAttribute('clip-path') ?? '')?.[1]; if (cl && ici[cl]) { const p = new Path2D(); for (const x of ici[cl].children) { const f = forme(x); if (f) p.addPath(f); } c.clip(p); }
+    if (k === 'g' || k === 'svg') for (const x of e.children) aller(x, a);
+    else { const plein = a.fill ?? '#000', trait = a.stroke; c.lineWidth = parseFloat(a['stroke-width'] ?? 1); c.lineCap = a['stroke-linecap'] ?? 'butt'; c.lineJoin = a['stroke-linejoin'] ?? 'miter'; c.setLineDash(a['stroke-dasharray'] ? a['stroke-dasharray'].split(/[\s,]+/).map(Number) : []);
+      if (k === 'text') { c.font = `${a['font-weight'] ?? 400} ${a['font-size'] ?? 16}px ${a['font-family'] ?? 'sans-serif'}`; c.letterSpacing = '0px'; c.textAlign = { middle: 'center', end: 'right' }[a['text-anchor']] ?? 'left'; if (trait && trait !== 'none') { c.strokeStyle = trait; c.strokeText(e.textContent, n(e, 'x'), n(e, 'y')); } if (plein !== 'none') { c.fillStyle = plein; c.fillText(e.textContent, n(e, 'x'), n(e, 'y')); } }
+      else { const f = forme(e); if (f) { if (plein !== 'none') { c.fillStyle = encre(c, plein, e, ici); c.fill(f); } if (trait && trait !== 'none') { c.strokeStyle = encre(c, trait, e, ici); c.stroke(f); } } } }
+    c.restore();
+  };
+  for (const e of racine.children) aller(e, {});
+}

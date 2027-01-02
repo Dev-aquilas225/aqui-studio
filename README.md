@@ -13,7 +13,8 @@ Windows, Mac et Linux (en essai). Gratuit, sans filigrane. Un compte Google n'es
 - Écrit ce que tu dis avec Whisper, sur ton ordinateur (300 Mo à télécharger une fois).
 - **Six styles** avec leurs effets sonores : Mots-clés, Éditorial, Podcast, Annonce, Cinétique, Karaoké.
 - **Ton propre style** : à partir d'un lien, d'une vidéo ou d'une phrase. Il se règle, se garde et se partage en un fichier. Après une copie, sa fiche met l'original à côté : chaque son à écouter dans les deux versions, chaque réglage, et ce qui n'est pas repris. Ce relevé reste sur ton ordinateur.
-- **Tes styles Claude** : si ton Claude sait déjà monter à ta façon, l'app reprend ces styles, avec tes propres vidéos pour les montrer. C'est ton Claude qui lit tes règles et de petites images ; rien ne va ailleurs.
+- **Motion design** : une vidéo animée, sans te filmer. Tu racontes ton idée, ton IA écrit les scènes, tu changes tout à la main. Neuf styles, 22 sortes de scènes, ta voix phrase par phrase, une musique et des effets sonores composés par l'app. Tu peux aussi montrer une vidéo animée que tu aimes : l'app en refait le style, les sons et l'ambiance de la musique. L'IA est la tienne (Claude, ChatGPT ou Gemini) ou celle d'Aqui Studio.
+- **Importer tes styles** : si ton Claude, ton ChatGPT ou ton Gemini sait déjà monter à ta façon, coche-le. L'app reprend les styles rangés sur ton ordinateur, avec tes propres vidéos pour les montrer. Seule une IA à toi lit tes règles et de petites images.
 - **La communauté** : chacun garde son style pour lui ou le montre à tous, avec un extrait d'une de ses vidéos et son accord. Rien n'est public avant validation, et l'auteur peut tout retirer.
 - **Mise à jour en un bouton** : l'app prend seule les quelques fichiers changés, puis redémarre d'un clic.
 - Monte avec l'IA : phrases ratées, textes, plans, sons, miniature, légendes. Tu la regardes faire dans l'éditeur, en direct. Ensuite, tu lui dis ce que tu veux changer.
@@ -122,6 +123,10 @@ Lire un lien demande [yt-dlp](https://github.com/yt-dlp/yt-dlp), un outil libre 
 | `src/ui/app.js`, `pages.js`, `editeur.js` | l'interface |
 | `src/ui/edition.js`, `manier.js`, `ligne.js`, `places.js` | « Éditer » : prendre les éléments à la main, sur l'image et sur la piste |
 | `src/ui/galerie.js` | la fenêtre pour choisir son style |
+| `src/ui/motion/film.js`, `scenes.js`, `habit.js` | dessiner une vidéo animée, image par image |
+| `src/ui/motion/styles.js`, `variante.js` | les neuf styles animés, et ceux qu'on en tire |
+| `src/ui/motion/regles.js` | ce qu'on demande à l'IA pour écrire les scènes, et les garde-fous |
+| `src/ui/motion/page.js`, `studio.js`, `mes-styles.js` | la page Motion design, son éditeur, ses styles |
 | `src/service.js` | parler au serveur |
 
 Essais : `npm test`, puis `npm run essai`.

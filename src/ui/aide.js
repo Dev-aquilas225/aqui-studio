@@ -2,7 +2,7 @@
 // aide/contenu.js et les photos sont fabriqués avec ceux du site : ne les corrige pas à la main.
 import { q, E, ecran, pages, aller, auDepart, lireCompteur } from './base.js'; import { icone, aigle, ech, el } from './outils.js'; import { CHAPITRES, CLAVIER, SOUCIS } from './aide/contenu.js';
 
-const VERS = { ia: ['claude', 'compte'], claude: ['claude', 'claude'], 'claude-cle': ['claude', 'claude'], chatgpt: ['claude', 'chatgpt'], gemini: ['claude', 'gemini'], accueil: ['accueil'], prise: ['prise'], styles: ['styles'], ajouter: ['ajouter'], communaute: ['communaute'], sons: ['sons'], 'sons-musique': ['sons', 'sons'], profil: ['profil'], reglages: ['reglages'] }; // la vraie page, quand on peut y aller d'ici
+const VERS = { ia: ['claude', 'compte'], claude: ['claude', 'claude'], 'claude-cle': ['claude', 'claude'], chatgpt: ['claude', 'chatgpt'], gemini: ['claude', 'gemini'], accueil: ['accueil'], prise: ['prise'], styles: ['styles'], ajouter: ['ajouter'], communaute: ['communaute'], 'importer-choix': ['importer'], motion: ['motion'], 'motion-copie': ['ajouter', 'fichier', 'motion'], 'motion-communaute': ['motion-communaute'], sons: ['sons'], 'sons-musique': ['sons', 'sons'], profil: ['profil'], reglages: ['reglages'] }; // la vraie page, quand on peut y aller d'ici
 const ECRANS = CHAPITRES.flatMap(c => c.ecrans.map(x => ({ ...x, c }))), calme = matchMedia('(prefers-reduced-motion: reduce)'), borne = (x, a, b) => Math.max(a, Math.min(b, x));
 const net = t => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[\u2019']/g, ' '), dit = b => b.ouvert && E.compteur?.ouvert ? b.ouvert : b.quoi, neuf = b => b.neuf ? ' <mark>New</mark>' : '';
 let dernier = 0; // on revient là où on lisait
@@ -35,7 +35,7 @@ pages.aide = (ou, bouton) => {
     if (VERS[x.photo]) { const b = el(`<button class="gros petit calme">${icone('dehors')}Y aller</button>`); b.onclick = () => aller(...VERS[x.photo]); bas.append(b); } bas.append(el('<div class="libre"></div>'));
     if (apres) { const b = el(`<button class="gros petit suite">Suite : ${ech(apres.c === x.c ? apres.nom : apres.c.titre)}</button>`); b.onclick = () => voir(k + 1); bas.append(b); }
   };
-  const parNom = (photo, i) => { const k = ECRANS.findIndex(x => x.photo === photo); if (k >= 0) { ligne.value = ''; voir(k, i); } };
+  const parNom = (photo, i) => { const k = ECRANS.findIndex(x => x.photo === photo.replace(/^ecran-/, '')); if (k >= 0) { ligne.value = ''; voir(k, i); } };
   const clavier = () => poser('clavier', tete('Au clavier'), el(`<ul class="touches">${CLAVIER.map(([t, d]) => `<li><span>${t.map(k => `<kbd>${k === 'Ctrl' && E.sys.mac ? '⌘' : k}</kbd>`).join('')}</span>${ech(d)}</li>`).join('')}</ul>`));
   const souci = k => poser('souci', tete('Un souci ?'), el(`<div class="pile">${SOUCIS.map(([t, r], i) => `<details class="bloc" ${i === k ? 'open' : ''}><summary>${ech(t)}</summary><p>${r}</p></details>`).join('')}</div>`));
   const ouvrir = c => c === 'clavier' ? clavier() : c === 'souci' ? souci() : voir(ECRANS.findIndex(x => x.c.id === c));

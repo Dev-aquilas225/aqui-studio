@@ -23,3 +23,10 @@ const r = recaler(mots.slice(0, 5), 'Franchement mes chers gars cette'); assert.
   const { egaliser, PAS } = await import('../src/ui/silences.js'), sr = 8000, x = new Float32Array(sr * 30), act = new Uint8Array(Math.ceil(30 / PAS)).fill(1); for (let i = 0; i < x.length; i++) x[i] = Math.sin(i * 0.3) * (i < sr * 15 ? 0.2 : 0.06); egaliser(x, act, [[0, 30]], sr);
   const r = (a, b) => { let s = 0; for (let i = a * sr; i < b * sr; i++) s += x[i] ** 2; return 10 * Math.log10(s / ((b - a) * sr)); }, ecart = r(4, 12) - r(18, 26); if (!(ecart < 5 && ecart >= 0) || x.some(v => !Number.isFinite(v))) throw new Error('égalisation : ' + ecart); console.log('égalisation : écart de 10,5 dB ramené à', ecart.toFixed(1));
 }
+// la musique entendue dans une vidéo copiée suit le style
+{
+  const r = { bpm: 96, ton: 4, mineur: true, batterie: 0.5, basse: 0.6, clair: 0.5, graine: 12 };
+  const s = nettoyerStyle({ nom: 'A', musique: { recette: { ...r, pirate: 1 }, sous: 99, nom: 'Nuit 96' } }, 'style-a'); assert.deepEqual(s.musique, { recette: r, nom: 'Nuit 96', sous: 26 });
+  assert.deepEqual(nettoyerStyle(s).musique, s.musique, 'relue, elle ne change pas'); assert.equal(nettoyerStyle({ musique: { recette: { ton: 1 } } }).musique, undefined); assert.equal(nettoyerStyle({ musique: null }).musique, undefined);
+  const v = nettoyerStyle({ musique: { nom: 'La vraie', fichier: 'son-abc12.mp3' } }).musique; assert.deepEqual(v, { nom: 'La vraie', sous: 17, fichier: 'son-abc12.mp3' }); assert.equal(nettoyerStyle({ musique: { fichier: '../../secret.mp3' } }).musique, undefined);
+}

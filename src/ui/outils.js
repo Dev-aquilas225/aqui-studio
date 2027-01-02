@@ -1,6 +1,6 @@
 const T = { // icônes au trait
   liste: 'M9 6h11M9 12h11M9 18h11M4.500 6h.01M4.500 12h.01M4.500 18h.01', proche: 'M4 9.500c2.700-3 5.300 3 8 0s5.300-3 8 0M4 15.500c2.700-3 5.300 3 8 0s5.300-3 8 0', pause: 'M8 5v14M16 5v14', lecture: 'M7 4l13 8-13 8z', stop: 'M6 6h12v12H6z', camera: 'M3 6h12v12H3zM15 10l6-3v10l-6-3', micro: 'M12 3a3 3 0 0 1 3 3v5a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3M5 11a7 7 0 0 0 14 0M12 18v3', ecran: 'M3 4h18v12H3zM8 20h8M12 16v4',
-  importer: 'M12 3v12M7 10l5 5 5-5M4 20h16', reglages: 'M4 7h10M18 7h2M4 17h2M10 17h10M16 4.500v5M8 14.500v5', retour: 'M15 5l-7 7 7 7', ciseaux: 'M6 9a3 3 0 1 0 0-6 3 3 0 0 0 0 6M6 21a3 3 0 1 0 0-6 3 3 0 0 0 0 6M8.500 7.500L20 18M8.500 16.500L20 6',
+  formes: 'M4 4h7v7H4zM17 20.500a4 4 0 1 0 0-8 4 4 0 0 0 0 8M17 3v6M14 6h6M4 20l3.500-6 3.500 6z', importer: 'M12 3v12M7 10l5 5 5-5M4 20h16', reglages: 'M4 7h10M18 7h2M4 17h2M10 17h10M16 4.500v5M8 14.500v5', retour: 'M15 5l-7 7 7 7', ciseaux: 'M6 9a3 3 0 1 0 0-6 3 3 0 0 0 0 6M6 21a3 3 0 1 0 0-6 3 3 0 0 0 0 6M8.500 7.500L20 18M8.500 16.500L20 6',
   image: 'M3 5h18v14H3zM3 16l5-5 4 4 3-3 6 5M15.500 9h.01', magie: 'M12 3l2 6 6 2-6 2-2 6-2-6-6-2 6-2zM19 3v4M17 5h4', texte: 'M5 6V4h14v2M12 4v16M9 20h6', film: 'M4 4h16v16H4zM8 4v16M16 4v16M4 9h4M4 15h4M16 9h4M16 15h4',
   corbeille: 'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13', dossier: 'M3 6h6l2 2h10v11H3z', note: 'M9 18V5l11-2v13M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0M20 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0', copier: 'M9 9h11v11H9zM5 15H4V4h11v1', ok: 'M4 12l5 5L20 6', croix: 'M6 6l12 12M18 6L6 18', rien: 'M4 4l16 16M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18',
   epingle: 'M12 21s6.500-6 6.500-11a6.500 6.500 0 1 0-13 0c0 5 6.500 11 6.500 11M12 12.300a2.300 2.300 0 1 0 0-4.600 2.300 2.300 0 0 0 0 4.600',
@@ -10,6 +10,8 @@ const T = { // icônes au trait
 };
 export const icone = n => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="${T[n]}"/></svg>`;
 export const aigle = (c = '') => `<svg class="aigle ${c}" viewBox="84 74 404 370" aria-hidden="true"><path fill="#F6F5F3" d="M84 420C84 228 142 88 284 84A16 16 0 0 1 300 100V310C300 334 284 347 264 351C204 363 156 392 122 434C109 449 84 442 84 420Z"/><circle cx="222" cy="196" r="38" fill="#121213" clip-path="url(#o)"/><path class="bec" d="M326 105.1A16 16 0 0 1 351.3 92.1L453.9 165.6A30 30 0 0 1 453.9 214.4L351.3 287.9A16 16 0 0 1 326 274.9Z" fill="url(#g)"/></svg>`;
+/// La plume de l'aigle : ce que compte notre IA intégrée
+export const plume = (c = '') => `<svg class="plume ${c}" viewBox="0 0 60 130" aria-hidden="true"><path fill="currentColor" d="M36 2C52 20 59 46 54 75L42 80l10 6C47 101 40 110 30 114 15 104 6 85 7 62l11 4L8 53C11 31 20 14 36 2Z"/><path fill="none" stroke="currentColor" stroke-width="7" stroke-linecap="round" d="M30 112v14"/></svg>`;
 export const duree = s => { s = Math.max(0, Math.round(s)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 export const ech = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 export const el = html => { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstElementChild; };

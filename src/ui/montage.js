@@ -1,5 +1,5 @@
 // Les décisions de l'IA : ce qu'on lui demande, et les garde-fous avant de s'en servir.
-import { PAS, fusion, dans } from './silences.js';
+import { CONSIGNES_MOTION } from './motion/regles.js'; import { consigneVariante, lireVariante as verifierVariante } from './motion/variante.js'; import { PAS, fusion, dans } from './silences.js';
 import { ICONES } from './textes.js';
 import { PARLE, TEXTES, POLICES, MOMENTS, COUPES, POSITIONS } from './styles.js';
 import { EFFETS, BRUITS, connu } from './effets.js';
@@ -34,7 +34,7 @@ const intro = d => `Tu montes une vidéo pour les réseaux : ${d.ecran ? 'un tut
 const vues = d => `Images jointes : ${d.nbEcrans ? `${d.nbEcrans} planche${d.nbEcrans > 1 ? 's' : ''} de l'écran avec le temps sous chaque vignette, puis ` : ''}une planche de portraits avec leur temps.`;
 
 /// Ce qu'on demande à l'IA. Le serveur utilise exactement le même texte.
-export const CONSIGNES = {
+export const CONSIGNES = { ...CONSIGNES_MOTION,
   montage: d => `${intro(d)}
 
 Règles
@@ -72,10 +72,12 @@ Regarde la taille, la place, la couleur et la forme des textes, ce qui change au
 ${CHOIX_STYLE}
 "phrase" = ce qu'on voit, en une phrase simple qui parle au créateur (« tes mots »), 110 caractères au plus. "ideal" = pour quelles vidéos, 40 caractères au plus.
 "consigne" = des conseils pour l'IA qui choisira les mots et les plans, 400 caractères au plus.
-"manque" = ce que ce style ne peut pas reprendre de la vidéo, en une ou deux phrases simples, ou "".${d.details ? `
+"manque" = ce que ce style ne peut pas reprendre de la vidéo, en une ou deux phrases simples, ou "".
+"anime" = true seulement si la vidéo montrée est une animation dessinée où personne n'est filmé, d'un bout à l'autre ; sinon false.${d.details ? `
 "details" = ce qu'on voit dans la vidéo, de 6 à 10 lignes, le plus frappant d'abord. Le créateur s'en sert pour vérifier ta copie : sois précis et sévère. Pour chacune : "reglage" parmi ${REGLAGES.map(k => `"${k}"`).join(', ')}, ou "autre" quand aucun réglage ne sait le faire ; "vu" = ce qu'il y a dans la vidéo, concret, 70 caractères au plus (« mots jaunes en majuscules, un par un, au milieu ») ; "note" = "pareil" si ton réglage donne la même chose, "proche" s'il s'en rapproche, "absent" si le style ne le fait pas. Une ligne par réglage au plus, sauf "autre". Seulement le montage : ni le décor, ni la personne, ni ce qu'elle dit. Ni les sons ni le rythme : ils sont déjà mesurés.` : ''}
 
-Réponds uniquement par un objet JSON : {"nom":"","phrase":"","ideal":"","textes":"","police":"","majuscules":false,"taille":1,"contour":false,"surligne":"","position":"","couleurs":{"texte":"#ffffff","accent":"#ffffff","fond":"#000000"},"moments":[],"titre":false,"coupes":"","alterne":1,"rythme":4,"image":{"contraste":1,"saturation":1},"sons":{"texte":"","coupe":"","moment":"","titre":"","partout":false,"volume":0.6},"consigne":"","manque":""${d.details ? ',"details":[{"reglage":"","vu":"","note":""}]' : ''}}`,
+Réponds uniquement par un objet JSON : {"nom":"","phrase":"","ideal":"","textes":"","police":"","majuscules":false,"taille":1,"contour":false,"surligne":"","position":"","couleurs":{"texte":"#ffffff","accent":"#ffffff","fond":"#000000"},"moments":[],"titre":false,"coupes":"","alterne":1,"rythme":4,"image":{"contraste":1,"saturation":1},"sons":{"texte":"","coupe":"","moment":"","titre":"","partout":false,"volume":0.6},"consigne":"","manque":"","anime":false${d.details ? ',"details":[{"reglage":"","vu":"","note":""}]' : ''}}`,
+  motion_style: consigneVariante,
 };
 const liste = o => Object.entries(o).map(([k, v]) => `"${k}" (${v.nom ?? v})`).join(', ');
 const REGLAGES = ['textes', 'police', 'taille', 'majuscules', 'position', 'couleurs', 'coupes', 'image', 'moments', 'titre'];
@@ -89,6 +91,9 @@ const CHOIX_STYLE = `- "textes" : ${liste(TEXTES)}
 /// Un style n'a ni plans ni textes : on le reconnaît à ses propres champs.
 export const lireStyle = t => { const d = lireObjet(t, d => d && typeof d.nom === 'string' && 'textes' in d); return d && { ...d, manque: txt(d.manque, 260), vus: liste2(d.details).map(x => ({ reglage: REGLAGES.includes(x?.reglage) ? x.reglage : 'autre', vu: txt(x?.vu, 90), note: ['pareil', 'proche', 'absent'].includes(x?.note) ? x.note : 'proche' })).filter(x => x.vu).slice(0, 14) }; }; const liste2 = l => Array.isArray(l) ? l : [];
 
+/// Un scénario de motion design : des scènes
+export const lireVariante = (t, duree) => verifierVariante(lireObjet(t, d => d && typeof d.nom === 'string' && 'base' in d), duree);
+export const lireScenario = t => lireObjet(t, d => d && Array.isArray(d.scenes) && d.scenes.length > 0);
 export const lireJson = t => lireObjet(t, d => d && ['phrases_a_couper', 'plans', 'miniature'].every(c => c in d));
 function lireObjet(t, bon) { // une accolade de trop ou un mot autour ne doit pas perdre un appel payé
   let s = t.slice(Math.max(0, t.indexOf('{')));

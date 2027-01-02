@@ -13,6 +13,9 @@
 | SFX Kit, Wyzowl | les 320 effets sonores | CC0-1.0 |
 | SDK Anthropic | l'IA avec une clé API | Apache-2.0 |
 | Poppins, Indian Type Foundry | les textes | SIL Open Font License 1.1 |
+| Archivo, Bricolage Grotesque, Caveat, Fraunces, Manrope | les textes du motion design | SIL Open Font License 1.1 |
+| Satisfy, Font Diner | un texte du motion design | Apache-2.0 |
+| Lucide | les icônes du motion design | ISC |
 
 Les textes complets sont dans le dossier `licences`. Electron ajoute aussi les siens dans l'app installée.
 

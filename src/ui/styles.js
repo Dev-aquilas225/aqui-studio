@@ -1,5 +1,5 @@
 // Les styles de montage. Un style n'est que des réglages : le même moteur dessine tout, à l'aperçu comme dans la vidéo.
-import { EFFETS, apprendre, connu, infos } from './effets.js';
+import { EFFETS, apprendre, connu, infos } from './effets.js'; import { nettoyerFond, nommerFond } from './fond.js';
 
 export const POLICES = {
   poppins: { nom: 'Poppins', css: 'Poppins, sans-serif', gras: 900, moyen: 700 },
@@ -50,6 +50,8 @@ export const mot = (v, n, d = '') => (typeof v === 'string' ? v.slice(0, 4000).r
 const teinte = (v, d) => /^#[0-9a-f]{6}$/i.test(v ?? '') ? v.toLowerCase() : /^#[0-9a-f]{3}$/i.test(v ?? '') ? '#' + [...v.slice(1).toLowerCase()].map(c => c + c).join('') : d;
 const SONS = { ...EFFETS, aucun: 1 };
 
+/// La musique d'un style : huit nombres et son niveau sous la voix. fichier : la vraie, choisie par la personne dans « Ma musique », jamais partagée.
+const fondDe = m => { const r = nettoyerFond(m?.recette), f = /^son-[a-z0-9]+\.(mp3|m4a|wav)$/.test(m?.fichier ?? '') ? m.fichier : ''; return r || f ? { ...r ? { recette: r } : {}, nom: mot(m.nom, 40, r ? nommerFond(r) : 'Musique'), sous: borne(m.sous, 8, 26, 17), ...f ? { fichier: f } : {} } : null; };
 /// Un style venu d'une IA, d'un fichier ou d'un ancien réglage : chaque valeur est vérifiée, jamais prise telle quelle.
 export function nettoyerStyle(x, id) {
   const s = x && typeof x === 'object' ? x : {}, c = s.couleurs ?? {}, i = s.image ?? {}, o = s.sons ?? {}, B = BASE;
@@ -63,7 +65,7 @@ export function nettoyerStyle(x, id) {
     moments: Array.isArray(s.moments) ? Object.keys(MOMENTS).filter(m => s.moments.includes(m)) : [], titre: s.titre === true, coupes: parmi(s.coupes, COUPES, B.coupes),
     alterne: borne(s.alterne, 1, 1.35, 1), rythme: borne(s.rythme, 1.2, 12, 4), image: { contraste: borne(i.contraste, 0.8, 1.35, 1), saturation: borne(i.saturation, 0, 1.6, 1) },
     sons: { ...sons, partout: o.partout === true, volume: borne(o.volume, 0, 1, B.sons.volume), ...Object.keys(recrees).length ? { recrees } : {} },
-    consigne: mot(s.consigne, 600),
+    ...fondDe(s.musique) ? { musique: fondDe(s.musique) } : {}, consigne: mot(s.consigne, 600),
   };
 }
 export const trouverStyle = (id, perso = []) => FIXES.find(s => s.id === id) ?? perso.find(s => s.id === id) ?? FIXES[0];

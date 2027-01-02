@@ -83,6 +83,9 @@ export function nettoyer(l) {
 /// Une batterie aussi rejoue le même son : mais trop souvent, ou pile en mesure
 function musical(g, duree) { const t = g.map(o => o.t).sort((a, b) => a - b); if (t.length / duree > 1) return true; if (t.length < 6) return false; for (let p = 0.28; p < 1.3; p += 0.002) { let c = 0, s = 0; for (const x of t) { c += Math.cos(2 * Math.PI * x / p); s += Math.sin(2 * Math.PI * x / p); } if (Math.hypot(c, s) / t.length > 0.965) return true; } return false; }
 
+/// Ce son tombe-t-il toujours sur la mesure de la musique ? Alors c'est elle
+export function enMesure(quand, bpm) { if (!bpm || quand.length < 4) return false; for (let v = bpm - 0.6; v < bpm + 0.6; v += 0.02) { let c = 0, s = 0; for (const t of quand) { c += Math.cos(4 * Math.PI * t * v / 60); s += Math.sin(4 * Math.PI * t * v / 60); } if (Math.hypot(c, s) / quand.length > 0.96) return true; } return false; }
+
 /// Des mesures vers une recette : pour chaque hauteur présente, quand elle arrive, sa force, comment elle s'éteint ; son pur ou souffle
 function mesurer(e, moyen, [de, a_]) {
   const total = new Float32Array(T); for (let i = 0; i < T; i++) { let s = 0; for (let b = 0; b < B; b++) s += 10 ** (e[b][i] / 10); total[i] = dB(s); }
@@ -141,4 +144,22 @@ export async function recreer(son, coupes, souffler) {
   const x = await essayer('texte', libres, { avant: 0.05, long: 0.3, max: 0.03, seuil: 8, min: 3 }, c); if (x) res.push(x);
   for (const r of res) r.quand = [...r.quand, ...autres.filter(k => res.find(o => meme(k, o)) === r).flatMap(k => k.quand)].map(t => +Math.max(0, t).toFixed(2)).sort((a, b) => a - b).filter((t, i, l) => !i || t - l[i - 1] > 0.2); // toutes les fois où on l'entend
   return { effets: res, image: m, pics: pics.length };
+}
+
+/// Les sons forts joués une seule fois : le gros boum d'un titre, une montée. On les cherche dans ce qui reste une fois la voix enlevée.
+/// Un petit son joué une fois sous la voix ne se distingue pas d'un bruit : mieux vaut ne rien dire que d'inventer.
+export async function isoler(son, voix, deja = [], souffler) {
+  const x = new Float32Array(son.length); let v = 0; for (let i = 0; i < son.length; i++) { x[i] = son[i] - (voix[i] ?? 0); v += son[i] ** 2; } v = dB(v / son.length); if (v < -70) return [];
+  const m = await imageDuSon(x, souffler), n = m[0].length, reste = new Float32Array(n), tout = new Float32Array(n), pics = [], sol = v - 42; for (let f = 0; f < n; f++) for (let i = f * PAS; i < (f + 1) * PAS; i++) { reste[f] += x[i] ** 2 / PAS; tout[f] += son[i] ** 2 / PAS; }
+  for (let f = 8; f < n - 60; f++) { // ce qui monte d'un coup, dans plusieurs hauteurs à la fois
+    let e = 0; for (let b = 0; b < B; b++) { let av = -200, ap = 0; for (let i = Math.max(0, f - 80); i < f - 10; i++) av = Math.max(av, m[b][i]); for (let i = f; i < f + 24; i++) ap += m[b][i] / 24; e += Math.min(24, Math.max(0, ap - Math.max(av, sol))); } e /= B; if (e < 2.5) continue;
+    let r = 0, t = 0; for (let i = f; i < f + 40; i++) { r += reste[i] / 40; t += tout[i] / 40; } if (dB(r) < v - 3 || r < t * 0.45) continue; // aussi fort que la voix, et pas la voix
+    const d = pics.at(-1); if (d && f - d.f < 120) { if (e > d.e) Object.assign(d, { f, e }); } else pics.push({ f, e });
+  }
+  const l = []; for (const p of pics.filter(p => !deja.some(t => Math.abs(t - p.f / IPS) < 0.45)).sort((a, b) => b.e - a.e).slice(0, 4)) {
+    const L = Math.round(T * PAS + 0.05 * SR), o = p.f * PAS - AVANT * PAS, y = new Float32Array(L); for (let i = 0; i < L; i++) y[i] = x[o + i] ?? 0; const e = await imageDuSon(y); for (let b = 0; b < B; b++) { const av = [...e[b].subarray(AVANT - 120, AVANT - 20)].sort((a, c) => a - c)[50]; for (let i = 0; i < e[b].length; i++) if (e[b][i] < av + 4) e[b][i] = -100; } // la musique d'avant ne fait pas partie du son
+    const g = mesurer(e, y, [AVANT - 24, AVANT + 120]), r = g && await ajuster(g); if (!r) continue; const force = k => LETTRES.indexOf([...k[2]].sort().at(-1)) - 20, grave = Math.max(0, ...r.lignes.filter(k => k[1][0] < 300).map(force)) / Math.max(1, ...r.lignes.map(force)), fini = nettoyerRecette({ ...r, crete: 0.42 + 0.4 * grave, avance: Math.max(0, (g.fort - g.debut) / IPS) }), f = await forme(jouerRecette(fini)), V = contraste(brut(e, g.debut - AVANT));
+    let pareil = null, mp = 0; for (const [k, c] of await formesConnues()) { const s = accord(V, contraste(brut(c.m)), 24)[0]; if (s > mp) { mp = s; pareil = k; } } l.push({ fois: 1, sur: 1, quand: [+((p.f + g.debut - AVANT) / IPS).toFixed(2)], fidele: +accord(V, contraste(brut(f.m)), 24)[0].toFixed(3), pareil, mp: +mp.toFixed(3), recette: fini });
+  }
+  return l.sort((a, b) => a.quand[0] - b.quand[0]).map((e, i) => ({ ...e, ou: i === 0 && e.quand[0] < 8 ? 'titre' : 'moment' })); // tôt : c'est l'ouverture
 }

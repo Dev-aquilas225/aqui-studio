@@ -21,7 +21,7 @@ export async function ouvrirVideo(adresse) {
   return { input, video, audio, w: video ? await video.getDisplayWidth() : 0, h: video ? await video.getDisplayHeight() : 0 };
 }
 
-const versFichier = async (id, nom) => { // écrit au fil de l'eau : une longue vidéo ne remplit pas la mémoire
+export const versFichier = async (id, nom) => { // écrit au fil de l'eau : une longue vidéo ne remplit pas la mémoire
   const n = await studio.ouvrir(id, nom);
   return { cible: new M.StreamTarget(new WritableStream({ write: c => studio.ecrire(n, c.data, c.position) }), { chunked: true, chunkSize: 4 * 2 ** 20 }), fermer: () => studio.fermer(n) };
 };
@@ -63,7 +63,7 @@ export const soigner = (tache, d, avance, signal) => new Promise((ok, non) => {
   const f = new Worker('soigner.js', { type: 'module' }), fin = (g, x) => { f.terminate(); g(x); }; signal?.addEventListener('abort', () => fin(non, new Arret('Arrêté.')), { once: true });
   f.onerror = e => fin(non, new Error(e.message || "Le nettoyage n'a pas démarré.")); f.onmessage = ({ data: m }) => m.type === 'avance' ? avance?.(m.x) : m.type === 'fini' ? fin(ok, m.r) : fin(non, new Error(m.message)); f.postMessage({ tache, ...d }, d.son ? [d.son.buffer] : []); // le son passe sans être copié
 });
-async function deposer(id, nom, octets) { const n = await studio.ouvrir(id, 'prise-' + nom); try { for (let a = 0; a < octets.length; a += 4e6) await studio.ecrire(n, octets.slice(a, a + 4e6)); } finally { await studio.fermer(n); } await studio.valider(id, nom); }
+export async function deposer(id, nom, octets) { const n = await studio.ouvrir(id, 'prise-' + nom); try { for (let a = 0; a < octets.length; a += 4e6) await studio.ecrire(n, octets.slice(a, a + 4e6)); } finally { await studio.fermer(n); } await studio.valider(id, nom); }
 export function enWav(x) { const o = new Uint8Array(44 + 2 * x.length), v = new DataView(o.buffer), t = (a, s) => { for (let i = 0; i < 4; i++) o[a + i] = s.charCodeAt(i); }; t(0, 'RIFF'); v.setUint32(4, 36 + 2 * x.length, true); t(8, 'WAVE'); t(12, 'fmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, SR, true); v.setUint32(28, 2 * SR, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); t(36, 'data'); v.setUint32(40, 2 * x.length, true); for (let i = 0; i < x.length; i++) v.setInt16(44 + 2 * i, Math.max(-32768, Math.min(32767, Math.round(x[i] * 32767))), true); return o; }
 const existe = async (id, nom) => (await fetch(url(id, nom), { method: 'HEAD' })).ok;
 async function voixNette(id, p, avance, signal) {
@@ -117,8 +117,8 @@ export async function mixer(son, g, act, musique, sons = []) {
   const lim = z => { for (let i = 0; i < z.length; i++) { const a = Math.abs(z[i]); if (a > 0.7) z[i] = Math.sign(z[i]) * (0.7 + 0.14 * Math.tanh((a - 0.7) / 0.14)); } };
   lim(L); if (R !== L) lim(R); return [L, R];
 }
-export async function lireMusique(id, m) {
-  const b = await new OfflineAudioContext(2, 1, SR).decodeAudioData(await (await fetch(urlMusique(id, m))).arrayBuffer());
+export async function lireMusique(id, m) { // m.octets : composée pour un aperçu, elle n'est gardée nulle part
+  const b = m.octets ? await new OfflineAudioContext(2, 1, SR).decodeAudioData(m.octets.slice().buffer) : await new OfflineAudioContext(2, 1, SR).decodeAudioData(await (await fetch(urlMusique(id, m))).arrayBuffer());
   return { g: b.getChannelData(0), d: b.getChannelData(Math.min(1, b.numberOfChannels - 1)) };
 }
 
